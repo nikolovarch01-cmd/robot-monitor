@@ -11,6 +11,7 @@ import { init as initPlots } from './plots.js';
 import { init as initSettings } from './settings.js';
 import { init as initLogs } from './logs.js';
 import { init as initSystem } from './system.js';
+import { initTelefon, karaneOtvoreno } from './telefon.js';
 
 const PANES = [['ctl', initControl], ['plot', initPlots], ['set', initSettings], ['log', initLogs], ['sys', initSystem]];
 
@@ -38,7 +39,7 @@ export function initApp({ live, ctx, state, params, tablo }) {
   let camSeen = 0, camStart = Date.now();
   function applyCam(t) {
     const cam = camApi();
-    if (!cam) return;
+    if (!cam || karaneOtvoreno()) return;        // „Каране“ на телефона държи камерата
     const dash = t === 'dash' && tablo ? tablo.camHost() : null;
     if (t === 'ctl' && mods.ctl) { cam.mount(mods.ctl.camHost); cam.setActive(true); }
     else if (dash) { cam.mount(dash); cam.setActive(true); }
@@ -76,6 +77,7 @@ export function initApp({ live, ctx, state, params, tablo }) {
   try { start = localStorage.getItem('monitor.tab') || 'dash'; } catch (e) { /* без памет */ }
   start = params.get('tab') || start;
   initNav(start);
+  initTelefon(() => applyCam(ctx.tab));
 
   return {
     update(ctx2) { if (active && active.update) active.update(ctx2); },
