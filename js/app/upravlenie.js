@@ -103,7 +103,7 @@ export function makeDrive(plocha) {
 export function makeHead() {
   const el = wrap('headst dim', 'глава'), st = el.querySelector('.stick'), lbl = el.querySelector('.stick-lbl');
   const x = { el, stick: st };
-  x.s = stick(st, (a, b) => { headSet(r1(-a * srvCap[0]), r1(-b * srvCap[1])); }, () => {}, false);
+  x.s = stick(st, (a, b) => { x.drazhi = [r1(-a * srvCap[0]), r1(-b * srvCap[1])]; headSet(...x.drazhi); }, () => { x.drazhi = null; }, false);
   x.render = (h) => {
     st.classList.toggle('dim', !servoAllOn(h));
     const t = 'глава ' + capText(h);
@@ -113,6 +113,9 @@ export function makeHead() {
   heads.add(x);
   return { el, destroy() { x.s.release(); heads.delete(x); el.remove(); } };
 }
+/* Ръката има предимство: 3 s след последната команда главата пак почва да следи очите (eyes_head_ruka на P4). Държан
+ * неподвижно, джойстикът не праща нищо, затова докато е хванат, мястото се праща пак всяка секунда. */
+setInterval(() => { for (const x of heads) if (x.drazhi) headSet(...x.drazhi); }, 1000);
 // „Глава в центъра“: джойстиците за главата отиват в средата
 export function centerHeads() { for (const x of heads) x.s.place(0, 0); }
 
