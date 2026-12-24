@@ -56,9 +56,9 @@ export function init(root) {
         <div class="cz" data-r="czBox" hidden>
           <div class="cpad">
             <span></span><button class="btn" type="button" data-nudge="0,1" title="Главата нагоре с 1°">▲</button><span></span>
-            <button class="btn" type="button" data-nudge="1,0" title="Главата наляво с 1°">◀</button>
+            <button class="btn" type="button" data-nudge="-1,0" title="Главата наляво с 1°">◀</button>
             <button class="btn" type="button" data-nudge="0,-1" title="Главата надолу с 1°">▼</button>
-            <button class="btn" type="button" data-nudge="-1,0" title="Главата надясно с 1°">▶</button>
+            <button class="btn" type="button" data-nudge="1,0" title="Главата надясно с 1°">▶</button>
           </div>
           <div class="small dim" data-r="czMsg">—</div>
           <div class="btnrow">
@@ -182,7 +182,7 @@ export function init(root) {
     R.czBox.hidden = !cz;
     if (!cz) return;
     const a = [];
-    if (cz.dp) a.push((cz.dp > 0 ? 'наляво ' : 'надясно ') + Math.abs(cz.dp) + '°');
+    if (cz.dp) a.push((cz.dp > 0 ? 'надясно ' : 'наляво ') + Math.abs(cz.dp) + '°');
     if (cz.dt) a.push((cz.dt > 0 ? 'нагоре ' : 'надолу ') + Math.abs(cz.dt) + '°');
     setT(R.czMsg, a.length ? a.join(' · ') + ' от старата среда' : 'стрелките местят главата с по 1°, докато гледа право напред');
   }

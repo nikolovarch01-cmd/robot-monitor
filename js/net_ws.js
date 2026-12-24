@@ -193,7 +193,7 @@ export function start() {
   connect();
   setInterval(watchdog, 250);
   setInterval(() => { if (drive.active) sendLive({ v: drive.v, w: drive.w }); }, 50);    // главата спира сама след 300 ms без команда
-  setInterval(() => { if (headCmd && sendLive(headCmd)) headCmd = null; }, 60);
+  setInterval(() => { if (headCmd && sendLive(headCmd)) headCmd = null; }, 25);   // 40 пъти/s: сервото взима ново място 50 пъти/s; на 60 ms сечеше
   // скритата страница не бива да кара: пуска се и се спира
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && drive.active) { drive.active = false; drive.v = drive.w = 0; send({ v: 0, w: 0 }); for (const f of stopHooks) { try { f(); } catch (e) { /* няма значение */ } } }

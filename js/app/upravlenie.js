@@ -98,12 +98,13 @@ export function makeDrive(plocha) {
   return { el, destroy() { if (d.io) d.io.disconnect(); d.s.release(); drives.delete(d); releaseDrive(); el.remove(); } };
 }
 
+// pan: + е надясно, tilt: + е нагоре (SERVO_PAN_DIR в board_pins.h; Михаил, 2026-12-24: „върти огледално“)
 /* Главата: целият ход на джойстика е таванът (h.cap от главата). Таванът и плавността (до 20°/s) са в драйвера на P4;
  * тук само се мащабира, за да стига ръката точно до тавана. Пуснат, остава където е. Блед, докато сервата са изкл. */
 export function makeHead() {
   const el = wrap('headst dim', 'глава'), st = el.querySelector('.stick'), lbl = el.querySelector('.stick-lbl');
   const x = { el, stick: st };
-  x.s = stick(st, (a, b) => { x.drazhi = [r1(-a * srvCap[0]), r1(-b * srvCap[1])]; headSet(...x.drazhi); }, () => { x.drazhi = null; }, false);
+  x.s = stick(st, (a, b) => { x.drazhi = [r1(a * srvCap[0]), r1(-b * srvCap[1])]; headSet(...x.drazhi); }, () => { x.drazhi = null; }, false);
   x.render = (h) => {
     st.classList.toggle('dim', !servoAllOn(h));
     const t = 'глава ' + capText(h);
