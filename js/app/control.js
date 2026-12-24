@@ -1,6 +1,6 @@
 // Раздел „Управление“: камера с HUD, профил, два джойстика (движение и глава), режими, серви, наклон на главата,
 // състояние. Всичко от раздел „Управление“ на телефонното приложение; поведението и текстовете са същите.
-import { net, on, sendOrWarn } from '../net_ws.js';
+import { net, on, sendOrWarn, headSet } from '../net_ws.js';
 import { fx, STATE_BG, FLAGS, faultInfo, toast, DEMO_NOTE, setT, setH, setC, setW } from './ui.js';
 import { konzola, url, isLive } from './api.js';
 import { camApi } from '../ui/camera.js';
@@ -52,6 +52,19 @@ export function init(root) {
           <button class="btn" type="button" data-act="srv">Серва: вкл</button>
           <button class="btn" type="button" data-act="center">Глава в центъра</button>
           <button class="btn" type="button" data-act="centr">Центриране</button>
+        </div>
+        <div class="cz" data-r="czBox" hidden>
+          <div class="cpad">
+            <span></span><button class="btn" type="button" data-nudge="0,1" title="Главата нагоре с 1°">▲</button><span></span>
+            <button class="btn" type="button" data-nudge="1,0" title="Главата наляво с 1°">◀</button>
+            <button class="btn" type="button" data-nudge="0,-1" title="Главата надолу с 1°">▼</button>
+            <button class="btn" type="button" data-nudge="-1,0" title="Главата надясно с 1°">▶</button>
+          </div>
+          <div class="small dim" data-r="czMsg">—</div>
+          <div class="btnrow">
+            <button class="btn acc" type="button" data-act="czSave">Това е центърът</button>
+            <button class="btn" type="button" data-act="czCancel">Отказ</button>
+          </div>
         </div>
         <div class="follow">
           <span class="k">Главата следи очите</span>
@@ -134,6 +147,8 @@ export function init(root) {
       fetch(url('/api/cam?q=' + t.dataset.q), { method: 'POST' }).catch(() => {});
     } else if (t.dataset.follow) {
       setFollow(t.dataset.follow);
+    } else if (t.dataset.nudge) {
+      czNudge(...t.dataset.nudge.split(',').map(Number));
     } else if (t.dataset.act) {
       act(t.dataset.act);
     }
@@ -156,6 +171,83 @@ export function init(root) {
     } catch (e) { toast('' + e, true); }
     tiltBusy = false;
   }
+  /* Центровка с рамената на място (Михаил, 2026-11-27: „бутончета за центровка, цъкам малко по малко да мърдат
+   * главата и накрая, като е в центъра, да кажа, че това е центърът“). Стрелките местят главата с по 1° около
+   * записаната среда (както джойстика); „Това е центърът“ записва мястото като среда на двете серва (servo trim, в
+   * паметта на главата). Ако главата е забравила центрирането, сервата се пускат направо на 1500 µs. Докато трае,
+   * главата не следи очите; после следенето се връща, както е било. */
+  let cz = null, czBusy = false;           // cz: {dp, dt, follow, seen}: отместването в градуси, следеше ли очите, видени ли са вкл.
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function czShow() {
+    R.czBox.hidden = !cz;
+    if (!cz) return;
+    const a = [];
+    if (cz.dp) a.push((cz.dp > 0 ? 'наляво ' : 'надясно ') + Math.abs(cz.dp) + '°');
+    if (cz.dt) a.push((cz.dt > 0 ? 'нагоре ' : 'надолу ') + Math.abs(cz.dt) + '°');
+    setT(R.czMsg, a.length ? a.join(' · ') + ' от старата среда' : 'стрелките местят главата с по 1°, докато гледа право напред');
+  }
+  async function czRun(fn) {
+    if (czBusy) return;
+    czBusy = true;
+    try { await fn(); } catch (e) { toast(String(e.message || e), true); }
+    czBusy = false;
+  }
+  const czStart = () => czRun(async () => {
+    if (!isLive()) { toast('Демо: няма робот', true); return; }
+    const h = lastH();
+    if (!servoAllOn(h)) {
+      if (!h.cal) {                        // забравеното центриране: направо на 1500 µs, без сваляне на рамената
+        await konzola('servo centrirane da');
+        const r = await konzola('servo centrirani da');
+        if (!/записано/.test(r)) throw new Error(r.trim() || 'сервата не тръгнаха');
+      } else {
+        const r = await konzola('servo on');
+        if (!/пуснати/.test(r)) throw new Error(r.trim() || 'сервата не тръгнаха');
+      }
+    }
+    const f = /главата следи: (да|не)/.exec(await konzola('oci'));
+    const follow = !!f && f[1] === 'да';
+    if (follow) await konzola('oci glava ne');
+    cz = { dp: 0, dt: 0, follow };
+    headSet(0, 0);
+    centerHeads();
+    czShow();
+    readFollow();
+  });
+  function czNudge(dx, dy) {
+    if (!cz) return;
+    cz.dp += dx;
+    cz.dt += dy;
+    headSet(cz.dp, cz.dt);
+    czShow();
+  }
+  async function czEnd() {
+    const f = cz && cz.follow;
+    cz = null;
+    czShow();
+    if (f) await konzola('oci glava da');
+    readFollow();
+  }
+  const czSave = () => czRun(async () => {
+    if (!cz) return;
+    await sleep(250);                      // последната стрелка да е стигнала до главата
+    const s = await konzola('servo');
+    const p = /pan\s*:\s*импулс \d+ us \(цел (\d+)\)/.exec(s), t = /tilt\s*:\s*импулс \d+ us \(цел (\d+)\)/.exec(s);
+    if (!p || !t) throw new Error('мястото на сервата не се разбра');
+    await konzola('servo trim pan ' + p[1]);
+    await konzola('servo trim tilt ' + t[1]);
+    await konzola('servo center');
+    centerHeads();
+    await czEnd();
+    toast('Записано: това е центърът (pan ' + p[1] + ' µs, tilt ' + t[1] + ' µs)');
+  });
+  const czCancel = () => czRun(async () => {
+    if (!cz) return;
+    headSet(0, 0);                         // обратно на старата среда
+    centerHeads();
+    await czEnd();
+  });
+
   function act(a) {
     const h = lastH();
     switch (a) {
@@ -169,7 +261,9 @@ export function init(root) {
         sendOrWarn({ cmd: 'servoon' });
         break;
       case 'center': centerHeads(); sendOrWarn({ cmd: 'center' }); break;
-      case 'centr': if (h.sm === 'cent') centrDone(); else centrStart(); break;
+      case 'centr': if (h.sm === 'cent') centrDone(); else if (!cz) czStart(); break;
+      case 'czSave': czSave(); break;
+      case 'czCancel': czCancel(); break;
       case 'tiltUp': tiltNudge(-1); break;
       case 'tiltDn': tiltNudge(+1); break;
       case 'off': if (confirm('Да изключа ли робота?')) sendOrWarn({ cmd: 'off' }); break;
@@ -227,7 +321,11 @@ export function init(root) {
     const btn = (a) => root.querySelector('[data-act="' + a + '"]');
     setT(btn('srv'), sm === 'cent' ? 'Спри центрирането' : on ? 'Серва: изкл' : 'Серва: вкл');
     setT(btn('centr'), sm === 'cent' ? 'Рамената са сложени' : 'Центриране');
-    btn('centr').classList.toggle('acc', sm === 'cent' || !h.cal);
+    btn('centr').classList.toggle('acc', !cz && (sm === 'cent' || !h.cal));
+    if (isLive()) btn('centr').disabled = !!cz;
+    /* сервата изключени отвън: центровката свършва без запис. Телеметрията закъснява: първо трябва да ги е видяла вкл. */
+    if (cz && sm === 'on') cz.seen = true;
+    else if (cz && cz.seen && !czBusy && sm === 'off') czRun(czEnd);
     if (isLive()) btn('center').disabled = sm !== 'on';
     return sm === 'on' ? 'ограничени ' + cap + (cut.length ? ', СПРЯНО' : '') : sm === 'cent' ? 'центриране' : sm === 'park' ? 'към центъра' : (h.cal ? 'без импулси' : 'не са центрирани');
   }

@@ -367,6 +367,11 @@ pre.con {
 .srv-st.bad { color: var(--bad); font-weight: 650; }
 .srv-cut { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 2px; padding: 9px 11px; border-radius: 11px; background: rgba(255, 93, 108, .13); border: 1px solid rgba(255, 93, 108, .65); color: #ffd9de; }
 .srv-cut b { color: var(--bad); font-size: 17px; letter-spacing: .08em; }
+/* центровката: стрелките като кръст (▲ отгоре, ◀ ▼ ▶ отдолу), бутоните 40 px като другите в картата */
+.cz { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cpad { display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; justify-content: center; margin-bottom: 6px; }
+.cpad .btn { padding: 0; font-size: 15px; }
+.cz .small { text-align: center; }
 .follow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; }
 .follow .dim { flex-basis: 100%; }
 .sticks { display: grid; grid-template-columns: 1fr; gap: 14px; justify-items: center; }
