@@ -52,6 +52,20 @@ export function init(root) {
           <button class="btn" type="button" data-act="srv">Серва: вкл</button>
           <button class="btn" type="button" data-act="center">Глава в центъра</button>
           <button class="btn" type="button" data-act="centr">Центриране</button>
+          <button class="btn" type="button" data-act="krai">Краища</button>
+        </div>
+        <div class="cz" data-r="krBox" hidden>
+          <div class="cpad">
+            <span></span><button class="btn" type="button" data-krai="0,1" title="Нагоре (задръж)">▲</button><span></span>
+            <button class="btn" type="button" data-krai="-1,0" title="Наляво (задръж)">◀</button>
+            <button class="btn" type="button" data-krai="0,-1" title="Надолу (задръж)">▼</button>
+            <button class="btn" type="button" data-krai="1,0" title="Надясно (задръж)">▶</button>
+          </div>
+          <div class="small dim" data-r="krMsg">—</div>
+          <div class="btnrow">
+            <button class="btn acc" type="button" data-act="krTuk">Това е краят</button>
+            <button class="btn" type="button" data-act="krStop">Готово</button>
+          </div>
         </div>
         <div class="cz" data-r="czBox" hidden>
           <div class="cpad">
@@ -248,6 +262,74 @@ export function init(root) {
     await czEnd();
   });
 
+  /* Краищата (Михаил, 2026-12-24: „да го движа с някакви стрелки до края и да ти кажа това е края“). Задържана, стрелката
+   * местят главата с по 1° и извън досегашния таван; „Това е краят“ го записва за тази посока (servo krai) и главата се
+   * връща в центъра за следващата. Докато трае, главата нито следи, нито се държи хоризонтално (в самата глава). */
+  const KRAI_US = 4;                       // около 1°
+  const KR_IME = { '0,1': 'нагоре', '0,-1': 'надолу', '-1,0': 'наляво', '1,0': 'надясно' };
+  let kr = null, krDarzhi = null, krBusy = false;     // kr: {pos: последната посока, us, center, gotovi}
+  function krShow(t) {
+    R.krBox.hidden = !kr;
+    if (!kr) return;
+    const g = kr.gotovi.size ? ' Записани: ' + [...kr.gotovi].join(', ') + '.' : '';
+    setT(R.krMsg, (t || (kr.pos ? KR_IME[kr.pos] + ' ' + Math.round(Math.abs(kr.us - kr.center[kr.pos[0] === '0' ? 'tilt' : 'pan']) / US_PER_DEG) + '° от центъра'
+      : 'задръж стрелка, докато главата опре почти докрай')) + '.' + g);
+  }
+  async function krStart() {
+    if (!isLive()) { toast('Демо: няма робот', true); return; }
+    if (cz) { toast('Първо завърши центрирането', true); return; }
+    if (!servoAllOn(lastH())) { toast('Първо „Серва: вкл“', true); return; }
+    const b = (net.st && net.st.b) || {};
+    if (b.st === 'BALANCING') { toast('Първо „Покой“: докато балансира, главата не бива да стига до края', true); return; }
+    try {
+      const t = await konzola('servo krai');
+      const p = /pan: .*център (\d+)/.exec(t), q = /tilt: .*център (\d+)/.exec(t);
+      if (!p || !q) { toast('Главата още няма тази възможност: иска новата програма', true); return; }
+      kr = { pos: null, us: 0, center: { pan: +p[1], tilt: +q[1] }, gotovi: new Set() };
+      krShow();
+    } catch (e) { toast('' + e, true); }
+  }
+  async function krMesti(pos) {
+    if (!kr || krBusy) return;
+    krBusy = true;
+    const [dx, dy] = pos.split(',').map(Number), os = dy ? 'tilt' : 'pan';
+    try {
+      if (kr.pos && (kr.pos[0] === '0') !== (pos[0] === '0')) await konzola('servo krai stop');    // друга ос: първо в центъра
+      do {
+        const m = /място: \w+ (\d+) us/.exec(await konzola('servo krai ' + os + ' ' + (-(dx || dy) * KRAI_US)));
+        if (!m) { toast('Сервото е спряно: опряло е или пазачът го е спрял. Натисни „Пусни пак“', true); krDarzhi = null; break; }
+        if (!kr) break;
+        kr.us = +m[1];
+        // минала ли е през центъра, посоката е другата
+        const g = (kr.center[os] - kr.us) * (dx || dy) >= 0 ? pos : dx ? (-dx) + ',0' : '0,' + (-dy);
+        kr.pos = g;
+        krShow();
+        await sleep(60);
+      } while (krDarzhi === pos && kr);
+    } catch (e) { toast('' + e, true); krDarzhi = null; }
+    krBusy = false;
+  }
+  async function krTuk() {
+    if (!kr || !kr.pos) { toast('Първо стигни до край със стрелките', true); return; }
+    try {
+      const t = await konzola('servo krai ' + (kr.pos[0] === '0' ? 'tilt' : 'pan') + ' tuk');
+      if (!/край записан/.test(t)) { toast(t.trim() || 'не се записа', true); return; }
+      kr.gotovi.add(KR_IME[kr.pos]);
+      kr.pos = null;
+      krShow('записано, главата се връща; следващата посока');
+    } catch (e) { toast('' + e, true); }
+  }
+  async function krStop() {
+    krDarzhi = null;
+    kr = null;
+    krShow();
+    try { await konzola('servo krai stop'); } catch (e) { /* главата сама се връща след 2 минути */ }
+  }
+  for (const k of R.krBox.querySelectorAll('[data-krai]')) {
+    k.addEventListener('pointerdown', (ev) => { ev.preventDefault(); krDarzhi = k.dataset.krai; krMesti(krDarzhi); });
+    for (const n of ['pointerup', 'pointerleave', 'pointercancel']) k.addEventListener(n, () => { krDarzhi = null; });
+  }
+
   function act(a) {
     const h = lastH();
     switch (a) {
@@ -256,6 +338,9 @@ export function init(root) {
         if (!servoAllOn(h) && !h.cal) { toast('Първо „Центриране“: без него сервата са без импулси', true); return; }
         sendOrWarn({ cmd: servoAllOn(h) ? 'servooff' : 'servoon' });
         break;
+      case 'krai': if (kr) krStop(); else krStart(); break;
+      case 'krTuk': krTuk(); break;
+      case 'krStop': krStop(); break;
       case 'srvAgain':
         if (!h.cal) { toast('Първо „Центриране“: без него сервата са без импулси', true); return; }
         sendOrWarn({ cmd: 'servoon' });
@@ -390,7 +475,7 @@ export function init(root) {
       if (last) render(last);
       readFollow();
     },
-    hide() { visible = false; releaseDrive(); },
+    hide() { visible = false; releaseDrive(); if (kr) krStop(); },
     update(ctx) { nrav.update(ctx); },
   };
 }

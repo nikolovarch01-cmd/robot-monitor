@@ -14,8 +14,10 @@ import { initChasti } from './chasti.js';
  * преди пращаше еднакво и режимът само режеше върха. Същите тавани като calm_/normal_/agile_v_max и _yaw_max в тялото. */
 const REZHIMI = [[150, 2090], [350, 4360], [550, 7330]];       // mm/s, mrad/s
 let VMAX = 350, WMAX = 4360;
-on('st', (s) => { const r = REZHIMI[(s.d || {}).prof]; if (r) [VMAX, WMAX] = r; });
-const KEY_V = 0.6, KEY_W = 0.45;           // стрелките (около 60% от хода на джойстика)
+on('st', (s) => { const r = REZHIMI[(s.d || {}).prof]; if (r) { [VMAX, WMAX] = r; [KEY_V, KEY_W] = KEYS[s.d.prof]; } });
+// стрелките: каква част от режима дават (Михаил, 2026-12-24: „да ускоряват повече, при пъргав режим особено“; преди 0.6/0.45)
+const KEYS = [[0.6, 0.45], [0.8, 0.5], [1, 0.55]];
+let KEY_V = 0.8, KEY_W = 0.5;
 const curve = (a) => Math.sign(a) * Math.pow(Math.abs(a), 1.4);
 const r1 = (v) => Math.round(v * 10) / 10;
 
