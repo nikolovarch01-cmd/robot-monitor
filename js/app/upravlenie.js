@@ -48,8 +48,9 @@ function applyKeys() {
   if (keys.has('ArrowDown')) v -= KEY_V * VMAX;
   if (keys.has('ArrowLeft')) w += KEY_W * WMAX;      // + е наляво
   if (keys.has('ArrowRight')) w -= KEY_W * WMAX;
+  if (v < 0) w = -w;                                  // назад завива като кола: → праща задницата надясно (Михаил, 2026-12-24)
   if (v || w) driveSet(v, w); else driveRelease();
-  for (const d of drives) { d.s.place(v || w ? -w / WMAX : 0, v || w ? -v / VMAX : 0); d.stick.classList.toggle('held', !!(v || w)); }
+  for (const d of drives) { d.s.place(v || w ? (v < 0 ? w : -w) / WMAX : 0, v || w ? -v / VMAX : 0); d.stick.classList.toggle('held', !!(v || w)); }
 }
 // Пуска движението: стрелките и хванатия джойстик (скрит раздел, махната плочка)
 export function releaseDrive() {

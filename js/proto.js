@@ -46,6 +46,24 @@ export function lipoPct(vCell) {
   return 100;
 }
 
+// Процентът на батерията. Мереното напрежение играе с ±0.1 V и при спрени мотори (шум на мерителя), а кривата на
+// LiPo около средата е толкова плоска, че 0.1 V са 10-15% (Михаил, 2026-12-24: „играе между 45 и 58“). Затова
+// напрежението се осреднява за BAT_TAU s, а числото се мести чак когато се е отместило с над BAT_PRAG %.
+const BAT_TAU = 20, BAT_PRAG = 1.5;
+let batV = null, batT = 0, batN = 0, batPokazano = null;
+export function gladkaBateriya(v, t) {
+  const dt = t - batT;
+  batT = t;
+  if (batV === null || dt < 0 || dt > 10) { batV = v; batN = 0; batPokazano = null; }   // нова връзка: отначало
+  else {
+    batN += dt;                                   // в началото е обикновено средно, после прозорец от BAT_TAU
+    batV += (v - batV) * Math.min(1, dt / Math.min(BAT_TAU, Math.max(batN, dt)));
+  }
+  const p = lipoPct(batV / 3);
+  if (batPokazano === null || batN < 3 || Math.abs(p - batPokazano) > BAT_PRAG) batPokazano = p;
+  return batPokazano;
+}
+
 function body2(dv, o, tSec) {
   const b = state.body;
   b.online = true;
@@ -80,11 +98,11 @@ function body2(dv, o, tSec) {
   const bat = state.battery;
   if (vbat > 1) {
     bat.v = vbat;
-    bat.pct = lipoPct(vbat / 3);
+    bat.pct = gladkaBateriya(vbat, tSec);
     bat.low = (b.flags & 0x2000) !== 0;
     if (curTot !== 0xFFFF) { bat.a = curTot / 1000; bat.w = bat.v * bat.a; }
   } else {
-    bat.v = null; bat.pct = null;
+    bat.v = null; bat.pct = null; batV = null;
   }
 
   hist.pitch.push(tSec, b.pitch); hist.pitch_ref.push(tSec, b.pitch_ref);
