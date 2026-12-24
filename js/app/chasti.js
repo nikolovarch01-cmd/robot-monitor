@@ -2,7 +2,8 @@
 // Всяка част е ред с име и ключе (ui/klyuche.js, командата „vkl“ на P4); изборът се пази на робота и след рестарт.
 // Изключеното се вижда в лентата със здравето като сиво „изкл.“ (rates.js), не като повреда.
 import { vkl, klyuche } from '../ui/klyuche.js';
-import { esc } from './ui.js';
+import { esc, toast } from './ui.js';
+import { konzola, isLive } from './api.js';
 
 export function initChasti(card) {
   card.innerHTML = `
@@ -21,9 +22,31 @@ export function initChasti(card) {
       </div>`).join('');
     [...list.children].forEach((row, i) => {
       const k = klyuche(parts[i].id, parts[i].ime);
+      if (parts[i].id === 'zvuk' && parts[i].e) row.appendChild(sila());
       row.appendChild(k.el);
       keys.push(k);
     });
+  }
+
+  /* Колко силен е звукът (Михаил, 2026-12-24): плъзгач до ключето. При пускане се записва (zvuk sila) и роботът
+   * казва нещо, за да се чуе. */
+  function sila() {
+    const el = document.createElement('span');
+    el.className = 'part-sila';
+    el.innerHTML = '<input class="rng" type="range" min="0" max="100" step="5" value="40" aria-label="Сила на звука"><output class="num">—</output>';
+    const inp = el.querySelector('input'), out = el.querySelector('output');
+    const show = () => { out.textContent = inp.value + '%'; inp.style.setProperty('--p', inp.value + '%'); };
+    inp.disabled = true;
+    if (isLive()) konzola('zvuk').then((t) => {
+      const m = /сила (\d+)/.exec(t);
+      if (m) { inp.value = m[1]; inp.disabled = false; show(); }
+    }).catch(() => {});
+    inp.addEventListener('input', show);
+    inp.addEventListener('change', async () => {
+      try { await konzola('zvuk sila ' + inp.value); if (+inp.value) await konzola('zvuk radost'); }
+      catch (e) { toast('' + e, true); }
+    });
+    return el;
   }
 
   async function load() {

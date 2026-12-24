@@ -601,3 +601,8 @@ pre.con.wiz-out { height: 112px; }
 .sysver { line-height: 1.7; }
 .sysev { line-height: 1.6; color: var(--dim); }
 @media (max-width: 900px) { .sys { grid-template-columns: minmax(0, 1fr); } }
+
+/* силата на звука: плъзгачът между името и ключето */
+.part-sila { display: flex; align-items: center; gap: 8px; flex: 1 1 90px; min-width: 0; max-width: 220px; margin: 0 10px; }
+.part-sila .rng { flex: 1 1 auto; min-width: 0; }
+.part-sila output { width: 38px; text-align: right; color: var(--dim); font-size: 12px; }
