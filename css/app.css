@@ -190,8 +190,10 @@ pre.con {
 .snd-k { flex: none; display: inline-flex; }
 .pl-zvuk .snd { gap: 10px; }
 .pl-palka .pl-b { display: flex; align-items: center; justify-content: center; }
-.pl-rezhimi { padding: 12px; }
-.pl-rezhimi .modes { height: 100%; }
+.pl-rezhimi { padding: 8px 12px; }
+.pl-rezhimi .rezhimi { height: 100%; }
+.pl-rezhimi .modes .btn { min-height: 0; padding: 4px 6px; }
+.pl-rezhimi .rez-msg { margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-profil .seg button { min-height: 44px; }
 /* ключе без заглавие (камерата): стъклено, горе вдясно върху картината (1.12) */
 .pl-kf {
@@ -304,7 +306,8 @@ pre.con {
 .tbl.uzko .pl-3d .pl-b { aspect-ratio: 4 / 3; }
 .tbl.uzko .pl-tof .pl-b { display: block; }
 .tbl.uzko .pl-grafika .plot { flex: none; height: 96px; }
-.tbl.uzko .pl-rezhimi .modes { height: auto; }
+.tbl.uzko .pl-rezhimi .rezhimi { height: auto; }
+.tbl.uzko .pl-rezhimi .modes .btn { min-height: 44px; }
 .tbl.uzko .pl-palka .stick { width: min(100%, 170px); }
 .tbl.uzko .swap-btn { display: none; }
 @media (max-width: 700px) {
@@ -346,10 +349,16 @@ pre.con {
 /* Нрав: „Сам избира“ и петте нрава, по два на ред (бутоните от каталога; избраният е в акцент) */
 .nravi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .nravi .btn { min-height: 44px; padding: 8px 6px; }
-.modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 3 1 360px; }
+.rezhimi { display: flex; flex-direction: column; flex: 3 1 460px; min-width: 0; }
+.modes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; flex: 1; }
+.rez-msg { margin-top: 7px; line-height: 1.4; min-height: 1.4em; }
 .trim { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 2 1 240px; padding-left: 14px; border-left: 1px solid var(--line-2); }
 .modes .btn, .trim .btn { width: 100%; min-width: 0; padding: 8px 6px; }
 .trimmsg { margin-top: 9px; line-height: 1.4; }
+@media (min-width: 701px) and (max-width: 1180px) {   /* таблет: шестте режима на цял ред, главата под тях */
+  .rezhimi, .act-row .trim { flex-basis: 100%; }
+  .act-row .trim { padding-left: 0; border-left: 0; }
+}
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .tile { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 8px 6px; border-radius: 10px; background: rgba(255, 255, 255, .035); border: 1px solid var(--line); min-width: 0; }
 .tile .k { font-size: 10.5px; }
@@ -419,7 +428,9 @@ pre.con {
   .c-act { padding: 9px; }
   .act-row { gap: 6px; }
   .trimmsg { margin-top: 6px; font-size: 10.5px; line-height: 1.3; }
-  .modes { grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; flex-basis: 100%; }
+  .rezhimi { flex-basis: 100%; }
+  .modes { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .rez-msg { font-size: 11.5px; min-height: 2.8em; }
   .modes .btn { font-size: 12.5px; padding: 6px 2px; min-height: 44px; }
   .trim { flex-basis: 100%; padding-left: 0; border-left: 0; }
   .trim .btn { min-height: 44px; }

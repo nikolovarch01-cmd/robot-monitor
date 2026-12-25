@@ -4,8 +4,11 @@
 // не в „Подреди“. Иначе стрелките превъртат страницата. Space е СТОП (stopbar.js).
 import { net, on, sendOrWarn, driveSet, driveRelease, headSet, onStop, cancelPendingStop } from '../net_ws.js';
 import { stick } from './joystick.js';
-import { fx } from './ui.js';
-import { isLive } from './api.js';
+import { fx, setT, toast } from './ui.js';
+import { isLive, konzola } from './api.js';
+import { state } from '../state.js';
+import { setClass } from '../ui/util.js';
+import { vkl } from '../ui/klyuche.js';
 import { lockDemo } from './lock.js';
 import { initNrav } from './nrav.js';
 import { initChasti } from './chasti.js';
@@ -128,22 +131,83 @@ setInterval(() => { for (const x of heads) if (x.drazhi) headSet(...x.drazhi); }
 // „Глава в центъра“: джойстиците за главата отиват в средата
 export function centerHeads() { for (const x of heads) x.s.place(0, 0); }
 
-// Режимите: Баланс, Паркирай, Изправи, Покой
+// Режимите: Баланс, Паркирай, Изправи, Покой, Разходка, Приспи. Редът отдолу казва какво прави или защо не може.
+const RAZH_CHAKA_MS = 4000;                // пусната, пита мониторите около секунда, преди да тръгне
+let razhOt = 0, razhNe = null;             // кога е пусната; отказът на P4 {t, at}: общи за всички плочки
 export function makeRezhimi() {
   const el = document.createElement('div');
-  el.className = 'modes';
+  el.className = 'rezhimi';
   el.innerHTML = `
-    <button class="btn go big" type="button" data-mode="balance">Баланс</button>
-    <button class="btn big" type="button" data-mode="park">Паркирай</button>
-    <button class="btn big" type="button" data-mode="standup">Изправи</button>
-    <button class="btn big" type="button" data-mode="idle">Покой</button>`;
+    <div class="modes">
+      <button class="btn go big" type="button" data-mode="balance">Баланс</button>
+      <button class="btn big" type="button" data-mode="park">Паркирай</button>
+      <button class="btn big" type="button" data-mode="standup">Изправи</button>
+      <button class="btn big" type="button" data-mode="idle">Покой</button>
+      <button class="btn big" type="button" data-a="razh" title="Разхожда се сам, бавно. Спира и със СТОП или с джойстика">Разходка</button>
+      <button class="btn big" type="button" data-a="san" title="Ляга, ако балансира, и заспива. Буди се от две пляскания, побутване или тук">Приспи</button>
+    </div>
+    <div class="small dim rez-msg" role="status">&nbsp;</div>`;
+  const bRazh = el.querySelector('[data-a="razh"]'), bSan = el.querySelector('[data-a="san"]'), msg = el.querySelector('.rez-msg');
+
+  // Разходката: „vkl razh on|off“ на P4 (razhodki.c). Докато върви, остава жива само с отворен монитор.
+  async function razh() {
+    const spri = !!state.razh || Date.now() - razhOt < RAZH_CHAKA_MS;
+    razhNe = null;
+    razhOt = spri ? 0 : Date.now();
+    render(net.st || {});
+    try { await vkl('vkl razh ' + (spri ? 'off' : 'on')); }
+    catch (e) {
+      razhOt = 0;
+      const t = String(e.message || e).replace(/^Разхожда се сам[^:]*:\s*/, '');
+      razhNe = { t: spri ? 'Разходката не прие „спри“. Натисни СТОП' : 'Разходката не тръгна: ' + t, at: Date.now() };
+      toast(razhNe.t, true);
+      render(net.st || {});
+    }
+  }
+  // Сънят: „pokoy spi|budi“ на P4 (pokoy.c). Събуждането не го изправя.
+  async function san() {
+    razhNe = null;
+    cancelPendingStop();                   // повторенията на СТОП биха прекъснали лягането
+    try {
+      const m = /\{.*\}/.exec(await konzola(lastH.spi ? 'pokoy budi' : 'pokoy spi'));
+      if (!m) throw new Error('P4 още не познава „pokoy“ (идва с новия фърмуер)');
+      const j = JSON.parse(m[0]);
+      if (j.err) throw new Error(j.err);
+    } catch (e) { toast(e.message || String(e), true); }
+  }
   el.addEventListener('click', (ev) => {
-    const t = ev.target.closest('button[data-mode]');
+    const t = ev.target.closest('button');
     if (!t) return;
-    if (t.dataset.mode !== 'idle') cancelPendingStop();     // нов режим отменя чакащия СТОП
-    sendOrWarn({ mode: t.dataset.mode });
+    if (t.dataset.a === 'razh') razh();
+    else if (t.dataset.a === 'san') san();
+    else {
+      if (t.dataset.mode !== 'idle') cancelPendingStop();     // нов режим отменя чакащия СТОП
+      sendOrWarn({ mode: t.dataset.mode });
+    }
   });
-  return { el, destroy() { el.remove(); } };
+
+  function render(s) {
+    const b = s.b || {}, h = s.h || {}, spi = h.spi || 0, rz = state.razh;     // spi: 1 ляга, 2 заспива, 3 спи
+    if (rz || spi || b.st !== 'BALANCING') razhOt = 0;
+    const tragva = Date.now() - razhOt < RAZH_CHAKA_MS;
+    setT(bRazh, rz || tragva ? 'Спри разходката' : 'Разходка');
+    setClass(bRazh, 'btn big' + (rz || tragva ? ' acc' : ''));
+    setT(bSan, spi ? 'Събуди' : 'Приспи');
+    setClass(bSan, 'btn big' + (spi ? ' acc' : ''));
+    const ne = razhNe && Date.now() - razhNe.at < 10000 ? razhNe.t : null;
+    setT(msg, !net.linkOk && isLive() ? 'Няма връзка с робота'
+      : rz ? 'Разхожда се сам, още ' + rz.ostava_s + ' s. Спира и със СТОП или с джойстика'
+      : tragva ? 'Разходката тръгва…'
+      : spi ? ['', 'Ляга…', 'Заспива…', 'Спи. Буди се от две пляскания, побутване или „Събуди“'][spi]
+      : !b.on ? 'Тялото мълчи'
+      : ne || (b.st !== 'BALANCING' ? 'За разходка първо да балансира'
+      : (b.fl || 0) & 0x2000 ? 'За разходка батерията е слаба'
+      : 'Разходката е бавна и спира сама след 2 min'));
+    setClass(msg, 'small rez-msg' + (ne && b.on && !rz && !tragva && !spi ? ' warnc' : ' dim'));
+  }
+  const off = [on('st', render), on('link', () => render(net.st || {}))];
+  render(net.st || {});
+  return { el, destroy() { for (const f of off) f(); el.remove(); } };
 }
 
 // Профилът на движението: Бавен, Нормален, Пъргав (избраният от телеметрията)

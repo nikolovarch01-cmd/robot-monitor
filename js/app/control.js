@@ -421,7 +421,8 @@ export function init(root) {
     const b = s.b || {};
     const linkOk = net.linkOk;
     const stText = !linkOk ? 'няма връзка' : b.on ? (STATE_BG[b.st] || b.st || '—') : 'тялото мълчи';
-    setT(R.state, stText);
+    const spi = (linkOk && s.h && s.h.spi) || 0;         // 1 ляга, 2 заспива, 3 спи
+    setT(R.state, spi ? ['', 'Ляга', 'Заспива', 'Спи'][spi] : stText);
     setC(R.state, 'chip ' + (!linkOk || !b.on ? 'bad' : b.st === 'BALANCING' ? 'accent' : (b.st === 'FALLEN' || b.st === 'LOW_BATTERY') ? 'bad' : 'off'));
     const fi = faultInfo(b.fault);
     R.fault.hidden = !fi;

@@ -128,7 +128,7 @@ export function decode(buf) {
   const now = performance.now();
   if (now - rxT0 >= 1000) { state.link.rx_hz = rxCount * 1000 / (now - rxT0); rxCount = 0; rxT0 = now; }
 
-  let o = 16;
+  let o = 16, razh = null;
   while (o + 4 <= dv.byteLength) {
     const id = dv.getUint8(o), count = dv.getUint8(o + 1), len = dv.getUint16(o + 2, true);
     const p = o + 4;
@@ -242,6 +242,9 @@ export function decode(buf) {
         k.kal = (f & 1) !== 0; k.smuten = (f & 2) !== 0; k.chete = (f & 4) !== 0; k.sabira = (f & 8) !== 0;
         break;
       }
+      case 13: // разходката (razhodki.c): има я само докато върви; първите 10 байта са еднакви в двете версии
+        razh = { sast: dv.getUint8(p), prichina: dv.getUint8(p + 1), mm: dv.getInt16(p + 6, true), ostava_s: dv.getUint16(p + 8, true) };
+        break;
       case 10: { // честотите, JSON
         try {
           const j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, p, len)));
@@ -256,6 +259,7 @@ export function decode(buf) {
     }
     o = p + len;
   }
+  state.razh = razh;
   if (state.battery.v != null && Math.floor(t) !== Math.floor(lastT)) {   // веднъж в секунда: 10 минути история
     hist.bat_v.push(t, state.battery.v);
     if (state.battery.w != null) hist.bat_w.push(t, state.battery.w);

@@ -34,7 +34,7 @@ export function makeSt(s, tick) {
     h: {
       imu: true, p: r1(hd.pitch), roll: r1(hd.roll), hd: r1(hd.heading), pan: r1(sv.pan.deg), tilt: r1(sv.tilt.deg), srv: true,
       cut: [false, false], sm: 'on', cal: true, capset: 7.5, cap: [7.5, 7.5], us: [Math.round(sv.pan.us), Math.round(sv.tilt.us)],
-      wd: 0, gr: true, rear: true,
+      wd: 0, gr: true, rear: true, spi: s.spi || 0,
     },
     c: { ok: true, w: 1280, h: 960, fps: 29.8, net: 24.1, q: 60, kb: 62, rz: '1280x960', z: 1, bb: 'auto', gr: 1.52, gb: 1.18 },
     cur: r2((bt.a || 0)), isv: r2(sv.current_a || 0), base: 0.42, imot: 0.8,
@@ -89,6 +89,7 @@ const SYS = () => ({
 const DEMO_CHASTI = [
   { id: 'kam', ime: 'Камера', on: 1, e: 1 }, { id: 'tof', ime: '8×8 отпред', on: 1, e: 1 }, { id: 'zad', ime: 'Отзад', on: 1, e: 1 },
   { id: 'ochi', ime: 'Очи', on: 1, e: 1 }, { id: 'zvuk', ime: 'Звук', on: 1, e: 1 }, { id: 'servo', ime: 'Серва', on: 1, e: 1 },
+  { id: 'razh', ime: 'Разхожда се сам (не се помни след рестарт)', on: 0, e: 1 },
 ];
 
 // Числата на очите (oci p json на P4, фърмуер 4c3eb77 и 5a2ad2a): име, по подразбиране, от, до. В демото се помнят до презареждане.
@@ -145,6 +146,11 @@ export function fixture(path, post, body) {
       if (nv[1] === 'sam') { state.nrav.sam = true; state.nrav.ostava_s = 0; }
       else if (nv[1]) { state.nrav.ime = nv[1]; state.nrav.sam = false; state.nrav.ostava_s = 60 * (+nv[2] || 15); }
       return Promise.resolve(JSON.stringify({ nrav: state.nrav.ime, sam: state.nrav.sam ? 1 : 0, ostava_s: state.nrav.ostava_s }) + '\n');
+    }
+    const sn = /^pokoy(?:\s+(spi|budi))?\s*$/.exec(line.trim());
+    if (sn) {
+      if (sn[1]) state.spi = sn[1] === 'spi' ? 3 : 0;
+      return Promise.resolve(JSON.stringify({ spi: state.spi || 0 }) + '\n');
     }
     const v = /^vkl(?:\s+(\w+)\s+(on|off))?\s*$/.exec(line.trim());
     if (v) {

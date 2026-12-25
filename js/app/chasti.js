@@ -50,7 +50,7 @@ export function initChasti(card) {
   }
 
   async function load() {
-    try { draw(await vkl('vkl')); }
+    try { draw((await vkl('vkl')).filter((p) => p.id !== 'razh')); }      // разходката е режим: бутонът ѝ е в Управление
     catch (e) { for (const k of keys) k.destroy(); keys = []; list.innerHTML = `<div class="small warnc">${esc(e.message || e)}</div>`; }
   }
 
