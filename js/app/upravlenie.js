@@ -4,6 +4,7 @@
 // не в „Подреди“. Иначе стрелките превъртат страницата. Space е СТОП (stopbar.js).
 import { net, on, sendOrWarn, driveSet, driveRelease, headSet, onStop, cancelPendingStop } from '../net_ws.js';
 import { stick } from './joystick.js';
+import { os } from './kriva.js';
 import { fx, setT, toast } from './ui.js';
 import { isLive, konzola } from './api.js';
 import { state } from '../state.js';
@@ -23,7 +24,6 @@ on('st', (s) => { const r = REZHIMI[(s.d || {}).prof]; if (r) { [VMAX, WMAX] = r
 // 2026-12-25: Нормален е старият Пъргав, а Пъргав е по-бърз
 const KEYS = [[0.6, 0.45], [1, 0.55], [1, 0.75]];
 let KEY_V = 0.8, KEY_W = 0.5;
-const curve = (a) => Math.sign(a) * Math.pow(Math.abs(a), 1.4);
 const r1 = (v) => Math.round(v * 10) / 10;
 
 const drives = new Set(), heads = new Set();
@@ -95,7 +95,8 @@ function wrap(cls, lbl) {
 export function makeDrive(plocha) {
   const el = wrap('', 'движение'), st = el.querySelector('.stick');
   const d = { el, stick: st, plocha: !!plocha, vidim: false, io: null };
-  d.s = stick(st, (x, y) => { driveSet(Math.round(-curve(y) * VMAX), Math.round(-curve(x) * WMAX)); }, () => driveRelease(), true);
+  let ox = os(), oy = os();
+  d.s = stick(st, (x, y) => { driveSet(Math.round(-oy(y) * VMAX), Math.round(-ox(x) * WMAX)); }, () => { ox = os(); oy = os(); driveRelease(); }, true);
   if (d.plocha) {
     // видимата част се мери под горната лента (тя е залепена и закрива); под половината движението спира
     const top = (document.getElementById('topbar') || {}).offsetHeight || 0;
