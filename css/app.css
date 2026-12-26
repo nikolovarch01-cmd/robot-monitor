@@ -326,7 +326,7 @@ pre.con {
 .ctl {
   display: grid; gap: var(--gap); align-items: start;
   grid-template-columns: 290px minmax(0, 1fr) 290px;
-  grid-template-areas: "l c r" "l a r";
+  grid-template-areas: "l c r" "l a r"; grid-template-rows: auto 1fr;
 }
 .ctl-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .ctl-l { grid-area: l; } .ctl-c { grid-area: c; } .ctl-r { grid-area: r; } .ctl-a { grid-area: a; }
@@ -334,7 +334,7 @@ pre.con {
 .cam-head { margin: 0; padding: 9px 12px; }
 .cam-head .btn { margin-left: 4px; }
 .ctl-cam { position: relative; background: #060a0f; }
-.ctl-cam .cam-stage { aspect-ratio: auto; height: clamp(300px, calc(100vh - 470px), 620px); }
+.ctl-cam .cam-stage { aspect-ratio: auto; height: clamp(300px, calc(100vh - 360px), 860px); }
 .ctl-cam .cam-img { object-fit: contain; }
 .camcfg { padding: 0 12px 10px; }
 .camcfg .btnrow { margin-top: 6px; }
