@@ -2,7 +2,7 @@
 // профилът. Един код за двете места; командите са едни (net_ws.js). Всяко make*() връща { el, destroy() }.
 // Стрелките карат, докато се вижда джойстик за движение: в Управление, или плочка на Табло, видима поне наполовина и
 // не в „Подреди“. Иначе стрелките превъртат страницата. Space е СТОП (stopbar.js).
-import { net, on, sendOrWarn, driveSet, driveRelease, headSet, onStop, cancelPendingStop } from '../net_ws.js';
+import { net, on, sendOrWarn, driveSet, driveRelease, headSet, onStop, cancelPendingStop, prastat } from '../net_ws.js';
 import { stick } from './joystick.js';
 import { os } from './kriva.js';
 import { fx, setT, toast } from './ui.js';
@@ -96,7 +96,7 @@ export function makeDrive(plocha) {
   const el = wrap('', 'движение'), st = el.querySelector('.stick');
   const d = { el, stick: st, plocha: !!plocha, vidim: false, io: null };
   let ox = os(), oy = os();
-  d.s = stick(st, (x, y) => { driveSet(Math.round(-oy(y) * VMAX), Math.round(-ox(x) * WMAX)); }, () => { ox = os(); oy = os(); driveRelease(); }, true);
+  d.s = stick(st, (x, y) => { prastat('f', x, y); driveSet(Math.round(-oy(y) * VMAX), Math.round(-ox(x) * WMAX)); }, () => { ox = os(); oy = os(); driveRelease(); }, true);
   if (d.plocha) {
     // видимата част се мери под горната лента (тя е залепена и закрива); под половината движението спира
     const top = (document.getElementById('topbar') || {}).offsetHeight || 0;
@@ -113,11 +113,13 @@ export function makeDrive(plocha) {
 
 // pan: + е надясно, tilt: + е нагоре (SERVO_PAN_DIR в board_pins.h; Михаил, 2026-12-24: „върти огледално“)
 /* Главата: целият ход на джойстика е таванът (h.cap от главата). Таванът и плавността (до 20°/s) са в драйвера на P4;
- * тук само се мащабира, за да стига ръката точно до тавана. Пуснат, остава където е. Блед, докато сервата са изкл. */
+ * тук само се мащабира, за да стига ръката точно до тавана. Пуснат, главата се връща напред, плавно (Михаил, 2026-12-26; преди оставаше
+ * където е). Блед, докато сервата са изкл. */
+const VRASHTA_DPS = 90;      // от края до средата: около секунда
 export function makeHead() {
   const el = wrap('headst dim', 'глава'), st = el.querySelector('.stick'), lbl = el.querySelector('.stick-lbl');
   const x = { el, stick: st };
-  x.s = stick(st, (a, b) => { x.drazhi = [r1(a * srvCap[0]), r1(-b * srvCap[1])]; headSet(...x.drazhi); }, () => { x.drazhi = null; }, false);
+  x.s = stick(st, (a, b) => { prastat('g', a, b); x.drazhi = [r1(a * srvCap[0]), r1(-b * srvCap[1])]; headSet(...x.drazhi); }, () => { x.drazhi = null; headSet(0, 0, VRASHTA_DPS); }, true);
   x.render = (h) => {
     st.classList.toggle('dim', !servoAllOn(h));
     const t = 'глава ' + capText(h);
@@ -141,6 +143,22 @@ export function pratiRezhim(mode) {
   if (mode !== 'idle') cancelPendingStop();                 // нов режим отменя чакащия СТОП
   sendOrWarn({ mode });
 }
+// Разходката: „vkl razh on|off“ на P4 (razhodki.c). Докато върви, остава жива само с отворен монитор. narisuvay: пак показва бутона
+export const razhodkaTragva = () => Date.now() - razhOt < RAZH_CHAKA_MS;
+export async function smeniRazhodka(narisuvay) {
+  const spri = !!state.razh || razhodkaTragva();
+  razhNe = null;
+  razhOt = spri ? 0 : Date.now();
+  narisuvay();
+  try { await vkl('vkl razh ' + (spri ? 'off' : 'on')); }
+  catch (e) {
+    razhOt = 0;
+    const t = String(e.message || e).replace(/^Разхожда се сам[^:]*:\s*/, '');
+    razhNe = { t: spri ? 'Разходката не прие „спри“. Натисни СТОП' : 'Разходката не тръгна: ' + t, at: Date.now() };
+    toast(razhNe.t, true);
+    narisuvay();
+  }
+}
 export function makeRezhimi() {
   const el = document.createElement('div');
   el.className = 'rezhimi';
@@ -156,21 +174,7 @@ export function makeRezhimi() {
     <div class="small dim rez-msg" role="status">&nbsp;</div>`;
   const bRazh = el.querySelector('[data-a="razh"]'), bSan = el.querySelector('[data-a="san"]'), msg = el.querySelector('.rez-msg');
 
-  // Разходката: „vkl razh on|off“ на P4 (razhodki.c). Докато върви, остава жива само с отворен монитор.
-  async function razh() {
-    const spri = !!state.razh || Date.now() - razhOt < RAZH_CHAKA_MS;
-    razhNe = null;
-    razhOt = spri ? 0 : Date.now();
-    render(net.st || {});
-    try { await vkl('vkl razh ' + (spri ? 'off' : 'on')); }
-    catch (e) {
-      razhOt = 0;
-      const t = String(e.message || e).replace(/^Разхожда се сам[^:]*:\s*/, '');
-      razhNe = { t: spri ? 'Разходката не прие „спри“. Натисни СТОП' : 'Разходката не тръгна: ' + t, at: Date.now() };
-      toast(razhNe.t, true);
-      render(net.st || {});
-    }
-  }
+  const razh = () => smeniRazhodka(() => render(net.st || {}));
   // Сънят: „pokoy spi|budi“ на P4 (pokoy.c). Събуждането не го изправя.
   async function san() {
     razhNe = null;

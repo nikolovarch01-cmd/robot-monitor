@@ -2,8 +2,9 @@
 // е камера, да мога да го завъртя на една страна“). Цял екран: камерата, ляв палец тялото, десен палец главата, СТОП, „Баланс“ и ×.
 // Отваря се с бутона до камерата в Управление (само на екран с допир) или само, когато телефонът се завърти настрани. Страницата под него е
 // закована: докато пръстът води джойстик, нищо не се плъзга.
-import { doStop, stopRecent } from '../net_ws.js';
-import { makeDrive, makeHead, pratiRezhim, releaseDrive } from './upravlenie.js';
+import { doStop, net, on, stopRecent } from '../net_ws.js';
+import { makeDrive, makeHead, pratiRezhim, razhodkaTragva, releaseDrive, smeniRazhodka } from './upravlenie.js';
+import { state } from '../state.js';
 import { camApi } from '../ui/camera.js';
 
 const NASTRANI = '(pointer: coarse) and (orientation: landscape) and (max-height: 560px)';
@@ -11,7 +12,7 @@ let box = null;
 export const karaneOtvoreno = () => !!box;
 
 export function initTelefon(vrashtaneKamera) {
-  let sticks = [];
+  let sticks = [], slusha = [];
   const stoy = (ev) => { if (ev.cancelable) ev.preventDefault(); };       // iOS: без него гумено плъзгане и мащаб с два пръста
   function otvori() {
     if (box) return;
@@ -22,6 +23,7 @@ export function initTelefon(vrashtaneKamera) {
       <div class="kar-l"></div><div class="kar-r"></div>
       <span class="stopbar kar-stop"><button type="button" class="stopb">СТОП</button></span>
       <button type="button" class="btn go kar-bal">Баланс</button>
+      <button type="button" class="btn kar-razh">Разходка</button>
       <button type="button" class="btn kar-x" aria-label="Затвори">×</button>`;
     document.body.appendChild(box);
     document.documentElement.classList.add('karane-on');
@@ -35,7 +37,24 @@ export function initTelefon(vrashtaneKamera) {
     st.addEventListener('pointerdown', (ev) => { ev.preventDefault(); doStop(); });
     st.addEventListener('click', () => { if (!stopRecent()) doStop(); });
     // „Баланс“ (Михаил, 2026-12-26): при пускане на пръста върху бутона, не при допир като СТОП, за да не тръгне от случаен пръст
-    box.querySelector('.kar-bal').addEventListener('click', () => pratiRezhim('balance'));
+    const bal = box.querySelector('.kar-bal');
+    bal.addEventListener('click', () => pratiRezhim('balance'));
+    // докато балансира, казва го и е в акцент; без връзка не твърди нищо
+    const pokazhi = () => {
+      const da = net.linkOk && ((net.st || {}).b || {}).st === 'BALANCING', t = da ? 'Балансира' : 'Баланс';
+      if (bal.textContent !== t) { bal.textContent = t; bal.classList.toggle('acc', da); bal.classList.toggle('go', !da); }
+    };
+    // „Разходка“ (Михаил, 2026-12-26: „искам също бутон за самостоятелна разходка“): само докато балансира; същият бутон я спира, както и СТОП и джойстикът
+    const rz = box.querySelector('.kar-razh');
+    const pokazhiR = () => {
+      const varvi = !!state.razh || razhodkaTragva(), mozhe = net.linkOk && ((net.st || {}).b || {}).st === 'BALANCING', t = varvi ? 'Спри' : 'Разходка';
+      if (rz.textContent !== t) { rz.textContent = t; rz.classList.toggle('acc', varvi); }
+      rz.hidden = !(varvi || mozhe);
+    };
+    rz.addEventListener('click', () => smeniRazhodka(pokazhiR));
+    slusha = [on('st', pokazhi), on('link', pokazhi), on('st', pokazhiR), on('link', pokazhiR)];
+    pokazhi();
+    pokazhiR();
     box.querySelector('.kar-x').addEventListener('click', zatvori);
     const cam = camApi();
     if (cam) { cam.mount(box.querySelector('.kar-cam')); cam.setActive(true); }
@@ -45,6 +64,8 @@ export function initTelefon(vrashtaneKamera) {
     releaseDrive();
     for (const s of sticks) s.destroy();
     sticks = [];
+    for (const f of slusha) f();
+    slusha = [];
     const b = box;
     box = null;
     vrashtaneKamera();                       // рамката на камерата се маха оттук, преди да изчезне

@@ -47,16 +47,32 @@ export function sendOrWarn(o) {
   return true;
 }
 
+// ── пръстът ── за записа на картата: къде точно е бил и кога, по часовника на телефона. Командата е след кривата на джойстика и от нея не личи.
+// Точки [ms, x, y]: ms по модул 100 s, x и y в хилядни (−1000..1000, + надясно и надолу). Тръгват с командата; главата не ги гледа, само ги записва.
+const PRAST_NAY = 5;                     // най-много толкова на команда (50 ms): редът остава под 240 байта, повече главата не пише
+const prast = { f: [], g: [], t: 0 };    // f: движението, g: главата
+export function prastat(koy, x, y) {
+  const a = prast[koy], ms = Math.round(performance.now());
+  if (ms - prast.t > 2000) prast.f.length = prast.g.length = 0;      // останали от прекъсната връзка или след СТОП
+  prast.t = ms;
+  a.push([ms % 100000, Math.round(x * 1000), Math.round(y * 1000)]);
+  if (a.length > PRAST_NAY) a.splice(a.length - 2, 1);      // първата и последната остават, маха се предпоследната
+}
+function sPrasta(o, koy) {               // точките излизат само ако и командата излезе
+  const a = prast[koy];
+  return a.length ? { ...o, [koy]: a.slice() } : o;
+}
+
 // ── движение ──
 export const drive = { v: 0, w: 0, active: false, str: false };
 export function driveSet(v, w, str = false) { drive.v = v; drive.w = w; drive.active = true; drive.str = str; }     // str: от стрелките, само за тях е точната стъпка
 export function driveRelease() {
   const was = drive.active;
   drive.active = false; drive.v = 0; drive.w = 0;
-  if (was) send({ v: 0, w: 0 });
+  if (was && send(sPrasta({ v: 0, w: 0 }, 'f'))) prast.f.length = 0;
 }
 let headCmd = null;
-export function headSet(pan, tilt) { headCmd = { pan, tilt }; }
+export function headSet(pan, tilt, plavno = 0) { headCmd = plavno ? { pan, tilt, pl: plavno } : { pan, tilt }; }      // plavno: най-много толкова °/s (старата глава го пренебрегва и отива веднага)
 
 // ── СТОП ──
 // Праща се при допира (pointerdown), не при пускането: пръст, който се плъзне, не го отменя. Три рамки през 80 ms
@@ -77,6 +93,7 @@ function sendStopFrames() {
 export function doStop() {
   drive.active = false; drive.v = 0; drive.w = 0; headCmd = null;
   for (const f of stopHooks) { try { f(); } catch (e) { console.error(e); } }
+  headCmd = null;         // пуснатият от СТОП джойстик на главата не я връща: след СТОП нищо не тръгва само
   stopAt = Date.now();
   stopReq = { t: stopAt, sent: stopAt, warned: false };
   if (!net.wsOk || !net.linkOk) toast('Няма връзка с главата: СТОП ще се прати, щом се свърже', true);
@@ -194,8 +211,8 @@ export function start() {
   net.live = true;
   connect();
   setInterval(watchdog, 250);
-  setInterval(() => { if (drive.active) sendLive(drive.str ? { v: drive.v, w: drive.w, str: 1 } : { v: drive.v, w: drive.w }); }, 50);    // главата спира сама след 300 ms без команда
-  setInterval(() => { if (headCmd && sendLive(headCmd)) headCmd = null; }, 25);   // 40 пъти/s: сервото взима ново място 50 пъти/s; на 60 ms сечеше
+  setInterval(() => { if (drive.active && sendLive(sPrasta(drive.str ? { v: drive.v, w: drive.w, str: 1 } : { v: drive.v, w: drive.w }, 'f'))) prast.f.length = 0; }, 50);    // главата спира сама след 300 ms без команда
+  setInterval(() => { if (headCmd && sendLive(sPrasta(headCmd, 'g'))) { headCmd = null; prast.g.length = 0; } }, 25);   // 40 пъти/s: сервото взима ново място 50 пъти/s; на 60 ms сечеше
   // скритата страница не бива да кара: пуска се и се спира
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && drive.active) { drive.active = false; drive.v = drive.w = 0; send({ v: 0, w: 0 }); for (const f of stopHooks) { try { f(); } catch (e) { /* няма значение */ } } }
