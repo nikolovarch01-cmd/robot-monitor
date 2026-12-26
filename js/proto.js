@@ -1,6 +1,7 @@
 // Двоичната рамка на P4 (firmware/p4-head/main/monitor.c, описанието е в docs/08-monitor/01_POTOK.md) → state.
 // Всичко е little-endian, без подравняване.
 import { state, hist } from './state.js';
+import { stab } from './ui/stabilizator.js';
 
 const STATES = ['BOOT', 'IDLE', 'BALANCING', 'PARKED', 'STANDING_UP', 'FALLEN', 'LOW_BATTERY', 'SHUTDOWN', 'OTA', 'CALIBRATING'];
 const STATE_BG = {
@@ -74,6 +75,7 @@ function body2(dv, o, tSec) {
   b.speed = dv.getInt16(o + 14, true);
   b.speed_ref = dv.getInt16(o + 16, true);
   b.yaw_rate = dv.getInt16(o + 18, true) / 1000 * 180 / Math.PI;
+  b.yaw_ref = dv.getInt16(o + 20, true) / 1000 * 180 / Math.PI;
   b.pos_mm = dv.getInt32(o + 22, true);
   b.volt_l = dv.getInt16(o + 26, true) / 1000;
   b.volt_r = dv.getInt16(o + 28, true) / 1000;
@@ -128,7 +130,7 @@ export function decode(buf) {
   const now = performance.now();
   if (now - rxT0 >= 1000) { state.link.rx_hz = rxCount * 1000 / (now - rxT0); rxCount = 0; rxT0 = now; }
 
-  let o = 16, razh = null;
+  let o = 16, razh = null, leya = null, glava = false;
   while (o + 4 <= dv.byteLength) {
     const id = dv.getUint8(o), count = dv.getUint8(o + 1), len = dv.getUint16(o + 2, true);
     const p = o + 4;
@@ -147,6 +149,7 @@ export function decode(buf) {
         }
         const f = dv.getUint8(p + 24);
         h.ok = (f & 1) !== 0; h.mag_ok = (f & 2) !== 0;
+        glava = h.ok;
         hist.head_pitch.push(t, h.pitch); hist.head_roll.push(t, h.roll);
         hist.gyro_x.push(t, h.gyro[0]); hist.gyro_y.push(t, h.gyro[1]); hist.gyro_z.push(t, h.gyro[2]);
         hist.acc_x.push(t, h.acc[0]); hist.acc_y.push(t, h.acc[1]); hist.acc_z.push(t, h.acc[2]);
@@ -245,6 +248,9 @@ export function decode(buf) {
       case 13: // разходката (razhodki.c): има я само докато върви; първите 10 байта са еднакви в двете версии
         razh = { sast: dv.getUint8(p), prichina: dv.getUint8(p + 1), mm: dv.getInt16(p + 6, true), ostava_s: dv.getUint16(p + 8, true) };
         break;
+      case 14: // Лея в кадъра (kuche.c): има я само докато роботът я вижда
+        leya = { r: [0, 2, 4, 6].map((i) => dv.getUint16(p + i, true) / 10000), q: dv.getUint8(p + 8), koga: now };
+        break;
       case 10: { // честотите, JSON
         try {
           const j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, p, len)));
@@ -260,6 +266,11 @@ export function decode(buf) {
     o = p + len;
   }
   state.razh = razh;
+  state.leya = leya;
+  if (glava) {      // стабилизаторът на картината: ъглите и командата от една и съща рамка
+    const h = state.head, s = state.servos, b = state.body;
+    stab.agli(t, h.heading, h.pitch, h.roll, { pan: s.pan.deg, tilt: s.tilt.deg, zavoy: b.online ? b.yaw_ref || 0 : 0 });
+  }
   if (state.battery.v != null && Math.floor(t) !== Math.floor(lastT)) {   // веднъж в секунда: 10 минути история
     hist.bat_v.push(t, state.battery.v);
     if (state.battery.w != null) hist.bat_w.push(t, state.battery.w);

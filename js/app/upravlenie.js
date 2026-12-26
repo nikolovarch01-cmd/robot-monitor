@@ -12,6 +12,7 @@ import { vkl } from '../ui/klyuche.js';
 import { lockDemo } from './lock.js';
 import { initNrav } from './nrav.js';
 import { initChasti } from './chasti.js';
+import { initGlas } from './glas.js';
 
 /* Целият джойстик е за избрания режим (Михаил, 2026-12-24: „не виждам почти никаква разлика между бавен и пъргав“):
  * преди пращаше еднакво и режимът само режеше върха. Същите тавани като calm_/normal_/agile_v_max и _yaw_max в тялото. */
@@ -240,6 +241,12 @@ export function plNrav(host) {
   const n = initNrav(host);
   n.show();
   return { update: n.update, show: n.show };
+}
+export function plGlas(host) {
+  const g = initGlas(host);
+  lockDemo(host, !isLive());
+  g.show();
+  return { show: g.show, destroy: g.destroy };
 }
 export function plChasti(host) {
   const c = initChasti(host);

@@ -63,7 +63,8 @@ export const state = {
   sound: { playing: false, name: '', volume: 0 },
   nrav: { ime: null, sam: true, ostava_s: 0 },   // нравът (docs/10): сам го избира или е наложен още ostava_s секунди
   razh: null,                 // разхожда се сам: {sast, prichina, mm, ostava_s}; null = не се разхожда
-  camera: { ok: false, w: 0, h: 0, hz: 0, url: null },
+  leya: null,                 // роботът я вижда: {r: [x0, y0, x1, y1] части от кадъра 0..1, q: %, koga: performance.now()}; null = не я вижда
+  camera: { ok: false, w: 0, h: 0, hz: 0, url: null, rz: '' },     // rz: името на размера от „st“ („shirok“ = целият изглед)
   rates: [],                  // [{id, ime, hz, ok, izk}] веднъж в секунда
   izk: {},                    // изключените части {tof: true, ...}: от честотите (на живо) или от демото
 };

@@ -8,6 +8,8 @@ import { distCss } from '../ui/util.js';
 import { lockDemo } from './lock.js';
 import { centrStart, centrDone } from './actions.js';
 import { initNrav } from './nrav.js';
+import { initGlas } from './glas.js';
+import { initGost } from './gost.js';
 // джойстиците, режимите и профилът са общи с плочките на Табло
 import { makeDrive, makeHead, makeRezhimi, makeProfil, centerHeads, releaseDrive, servoAllOn, capText } from './upravlenie.js';
 
@@ -93,9 +95,10 @@ export function init(root) {
         <div class="ct cam-head"><span>Камера</span><span class="ct-r"><span class="small" data-r="camInfo">—</span><button class="btn mini" type="button" data-act="camcfg">⚙ Камера</button></span></div>
         <div class="ctl-cam" data-r="camHost"></div>
         <div class="camcfg" data-r="camCfg" hidden>
-          <div class="follow"><span class="k">Размер</span><span class="seg seg-sm" data-r="segRez"><button type="button" data-rez="640x480">640×480</button><button type="button" data-rez="800x640">800×640</button><button type="button" data-rez="1280x960">1280×960</button><button type="button" data-rez="1920x1080">1920×1080</button></span></div>
+          <div class="follow"><span class="k">Размер</span><span class="seg seg-sm" data-r="segRez"><button type="button" data-rez="shirok" title="Целият изглед на обектива, 640×480">Широк</button><button type="button" data-rez="640x480">640×480</button><button type="button" data-rez="800x640">800×640</button><button type="button" data-rez="1280x960">1280×960</button><button type="button" data-rez="1920x1080">1920×1080</button></span></div>
           <div class="follow"><span class="k">Мащаб</span><span class="seg seg-sm" data-r="segZoom"><button type="button" data-zoom="1">1×</button><button type="button" data-zoom="2">2×</button><button type="button" data-zoom="4">4×</button></span>
             <span class="k kq">Качество</span><span class="seg seg-sm" data-r="segQ"><button type="button" data-q="40">40</button><button type="button" data-q="60">60</button><button type="button" data-q="80">80</button></span></div>
+          <div class="follow"><span class="k">Стабилизатор</span><button class="klyuche" type="button" role="switch" data-act="stab" data-r="stab" aria-label="Стабилизатор на картината"><i></i></button><span class="small dim" data-r="stabInfo">—</span></div>
           <div class="follow"><span class="k">Бяло</span><span class="seg seg-sm" data-r="segBb"><button type="button" data-bb="auto">Авто</button><button type="button" data-bb="den">Дневна</button><button type="button" data-bb="oblak">Облачно</button><button type="button" data-bb="krushka">Крушка</button><button type="button" data-bb="lum">Луминесц.</button></span>
             <span class="btnrow"><button class="btn mini" type="button" data-warm="-1" title="Малко повече синьо">по-студено</button><button class="btn mini" type="button" data-warm="1" title="Малко повече червено">по-топло</button></span>
             <span class="small dim" data-r="bbInfo">—</span></div>
@@ -110,6 +113,8 @@ export function init(root) {
         <div class="keyhint small dim">Клавиатура: стрелките карат · Space = СТОП</div>
       </div>
       <div class="card c-nrav" data-r="nravCard"></div>
+      <div class="card c-glas" data-r="glasCard"></div>
+      <div class="card c-gost" data-r="gostCard"></div>
       <div class="card c-misc">
         <button class="btn off" type="button" data-act="off">Изключи робота</button>
       </div>
@@ -148,7 +153,10 @@ export function init(root) {
     if (!t) return;
     if (t.dataset.rez || t.dataset.zoom) {          // размер или мащаб: камерата се прави наново за около половин секунда
       setT(R.camInfo, 'сменям...');
-      try { await fetch(url('/api/cam?' + (t.dataset.rez ? 'rez=' + t.dataset.rez : 'zoom=' + t.dataset.zoom)), { method: 'POST' }); } catch (e) { /* пак */ }
+      try {
+        const o = await (await fetch(url('/api/cam?' + (t.dataset.rez ? 'rez=' + t.dataset.rez : 'zoom=' + t.dataset.zoom)), { method: 'POST' })).json();
+        if (o.ok && !o.meni) toast(t.dataset.rez === 'shirok' ? 'Главата още не познава широкия изглед: иска нов фърмуер' : 'Главата не прие размера', true);
+      } catch (e) { /* пак */ }
       setTimeout(() => { const c = camApi(); if (c) c.restart(); }, 1200);
     } else if (t.dataset.bb) {                             // баланс на бялото: готов режим
       fetch(url('/api/cam?bb=' + t.dataset.bb), { method: 'POST' }).catch(() => {});
@@ -353,6 +361,7 @@ export function init(root) {
       case 'tiltDn': tiltNudge(+1); break;
       case 'off': if (confirm('Да изключа ли робота?')) sendOrWarn({ cmd: 'off' }); break;
       case 'camcfg': R.camCfg.hidden = !R.camCfg.hidden; break;
+      case 'stab': { const k = camApi(); if (k) { k.stabilizator.smeni(!k.stabilizator.vklyuchen()); renderStab(); } break; }     // само в екрана, на робота не се праща нищо
       default: break;
     }
   }
@@ -415,6 +424,16 @@ export function init(root) {
     return sm === 'on' ? 'ограничени ' + cap + (cut.length ? ', СПРЯНО' : '') : sm === 'cent' ? 'центриране' : sm === 'park' ? 'към центъра' : (h.cal ? 'без импулси' : 'не са центрирани');
   }
 
+  // Стабилизаторът (docs/35): ключето и какво прави сега
+  const STAB = { izkl: 'изключен: картината е, както идва', raboti: 'маха люлеенето, картината е увеличена 15%', chaka: 'чака кадър', bez: 'не работи: главата иска нов фърмуер', brauzar: 'не работи: този браузър не може' };
+  function renderStab() {
+    const k = camApi();
+    if (!k) return;
+    const on = k.stabilizator.vklyuchen(), t = 'Стабилизатор: ' + (on ? 'включен, натисни за изкл.' : 'изключен, натисни за вкл.');
+    setC(R.stab, 'klyuche' + (on ? ' on' : ''));
+    if (R.stab.title !== t) { R.stab.title = t; R.stab.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    setT(R.stabInfo, STAB[k.stabilizator.sast()]);
+  }
   function render(s) {
     last = s;
     if (!visible) return;
@@ -446,6 +465,7 @@ export function init(root) {
     for (const x of R.segZoom.children) x.classList.toggle('on', +x.dataset.zoom === c.z);
     for (const x of R.segBb.children) x.classList.toggle('on', x.dataset.bb === c.bb);
     for (const x of R.segQ.children) x.classList.toggle('on', +x.dataset.q === c.q);
+    renderStab();
     setT(R.bbInfo, c.gr ? (c.bb === 'auto' ? 'автоматичен' : c.bb === 'ruchno' ? 'ръчен' : 'готов') + ' · червено ' + fx(c.gr, 2) + ' · синьо ' + fx(c.gb, 2) : '—');
 
     const h = s.h || {};
@@ -465,7 +485,7 @@ export function init(root) {
   on('link', () => { if (last) render(last); });
 
   const camHost = R.camHost;
-  const nrav = initNrav(R.nravCard);
+  const nrav = initNrav(R.nravCard), glas = initGlas(R.glasCard), gost = initGost(R.gostCard);
   lockDemo(root, !isLive());
 
   return {
@@ -473,10 +493,12 @@ export function init(root) {
     show() {
       visible = true;
       nrav.show();
+      glas.show();
+      gost.show();
       if (last) render(last);
       readFollow();
     },
-    hide() { visible = false; releaseDrive(); if (kr) krStop(); },
+    hide() { visible = false; gost.hide(); releaseDrive(); if (kr) krStop(); },
     update(ctx) { nrav.update(ctx); },
   };
 }

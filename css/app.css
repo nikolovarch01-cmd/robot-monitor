@@ -342,6 +342,9 @@ pre.con {
 .camcfg .follow { margin-top: 6px; padding-top: 6px; gap: 6px 10px; }
 .camcfg .follow .btnrow { margin-top: 0; gap: 6px; flex: 0 0 auto; flex-wrap: nowrap; }
 .camcfg .follow .kq { margin-left: 8px; }
+.camcfg .follow [data-r="stabInfo"] { flex: 0 1 auto; }      /* до ключето; на тесен екран слиза отдолу */
+/* петте размера се събират на един ред и на телефона */
+@media (max-width: 700px) { .camcfg [data-r="segRez"] { flex: 1 1 100%; } .camcfg [data-r="segRez"] button { flex: 1 1 auto; padding: 0 3px; } }
 .c-prof { padding: 8px 10px; }
 .c-prof .seg button { min-height: 40px; }
 .c-act { padding: 12px; }
@@ -349,10 +352,18 @@ pre.con {
 /* Нрав: „Сам избира“ и петте нрава, по два на ред (бутоните от каталога; избраният е в акцент) */
 .nravi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .nravi .btn { min-height: 44px; padding: 8px 6px; }
+/* Гост: линкът се избира с пръст, ако копирането не стане */
+.gost-link { margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--card-2); font-size: 12px; line-height: 1.45; word-break: break-all; user-select: all; -webkit-user-select: all; }
+.gost-red { margin-top: 8px; }
 .rezhimi { display: flex; flex-direction: column; flex: 3 1 460px; min-width: 0; }
 .modes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; flex: 1; }
 .rez-msg { margin-top: 7px; line-height: 1.4; min-height: 1.4em; }
 .trim { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 2 1 240px; padding-left: 14px; border-left: 1px solid var(--line-2); }
+.glas-msg { margin-top: 7px; line-height: 1.4; min-height: 1.4em; }
+.glas-nov { margin-top: 8px; border-top: 1px solid var(--line); }
+.glas-nov > summary { padding: 11px 0; cursor: pointer; color: var(--dim); font-size: 12.5px; user-select: none; }
+.glas-nov > * + * { margin-top: 10px; }
+.glas-nov > label .inp { margin-top: 5px; }
 .modes .btn, .trim .btn { width: 100%; min-width: 0; padding: 8px 6px; }
 .trimmsg { margin-top: 9px; line-height: 1.4; }
 @media (min-width: 701px) and (max-width: 1180px) {   /* таблет: шестте режима на цял ред, главата под тях */
@@ -409,7 +420,7 @@ pre.con {
 @media (max-width: 1180px) {
   .ctl { display: flex; flex-direction: column; align-items: stretch; max-width: 760px; margin: 0 auto; }
   .ctl-col { display: contents; }
-  .c-ctlcam { order: 1; } .c-prof { order: 2; } .c-sticks { order: 3; } .c-act { order: 4; } .c-srv { order: 5; }
+  .c-ctlcam { order: 1; } .c-prof { order: 2; } .c-sticks { order: 3; } .c-glas { order: 4; } .c-gost { order: 4; } .c-act { order: 4; } .c-srv { order: 5; }
   .c-cstate { order: 6; } .c-tof { order: 7; } .c-misc { order: 8; }
   .ctl-cam .cam-stage { aspect-ratio: 4 / 3; height: auto; }
   .sticks { grid-template-columns: 1fr 1fr; gap: 10px; }

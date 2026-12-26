@@ -56,6 +56,8 @@ export const PLOCHKI = {
     kakvo: 'Колко бързо кара: Бавен, Нормален, Пъргав.' },
   nrav: { ime: 'Нрав', grupa: 'upr', vid: 'karta', mod: '../app/upravlenie.js', fn: 'plNrav', w: 5, h: 10, minW: 4, minH: 9, red: 20,
     kakvo: 'Налага нрав за 5, 15 или 60 min, или оставя робота сам да избира.' },
+  glas: { ime: 'Глас', grupa: 'upr', vid: 'karta', mod: '../app/upravlenie.js', fn: 'plGlas', w: 5, h: 5, minW: 4, minH: 4, red: 20.5,
+    kakvo: 'Думи, които роботът казва („Лея“, „Куче“), и нов запис с твоя глас.' },
   chasti: { ime: 'Части', grupa: 'upr', vid: 'karta', mod: '../app/upravlenie.js', fn: 'plChasti', w: 5, h: 13, minW: 4, minH: 10, red: 21,
     kakvo: 'Всички части с ключетата им наведнъж: камера, 8×8, задният датчик, очите, звукът, сервата.' },
 };

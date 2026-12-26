@@ -134,6 +134,7 @@ function demoOchi(line) {
   return p.n + ' = ' + g3(p.v) + ' (записано)\n';
 }
 
+const demoGost = { gost: 0, k: '', vatre: 0, kara: 0, dadeno: 0, s: 'nyama', karane: 1, zvuk: 0, kadri: 0, ot: 0, min: 60 };
 export function fixture(path, post, body) {
   const p = path.split('?')[0];
   if (p === '/api/params') return Promise.resolve({ total: PARAMS.length, got: PARAMS.length, v2: true, groups: GROUPS, p: PARAMS });
@@ -152,6 +153,17 @@ export function fixture(path, post, body) {
       if (sn[1]) state.spi = sn[1] === 'spi' ? 3 : 0;
       return Promise.resolve(JSON.stringify({ spi: state.spi || 0 }) + '\n');
     }
+    const go = /^gost(?:\s+(\w+)(?:\s+(\d+|da|ne))?)?\s*$/.exec(line.trim());
+    if (go) {
+      const g = demoGost, k = go[1];
+      if (k === 'pusni') Object.assign(g, { gost: 1, k: '7c1e09a45bd2f3886e0a91c4d75b20fe', dadeno: 1, vatre: 1, kara: 1, zvuk: 0, s: 'kara', ot: Date.now(), min: +go[2] || 60 });
+      else if (k === 'spri') Object.assign(g, { gost: 0, k: '', dadeno: 0, vatre: 0, kara: 0, s: 'nyama' });
+      else if (k === 'vzemi') Object.assign(g, { dadeno: 0, kara: 0, s: 'vzeto' });
+      else if (k === 'day') Object.assign(g, { dadeno: 1, kara: 1, s: 'kara' });
+      else if (k === 'zvuk') g.zvuk = go[2] === 'da' ? 1 : 0;
+      return Promise.resolve(JSON.stringify({ ...g, ost_s: g.gost ? Math.round(g.min * 60 - (Date.now() - g.ot) / 1000) : 0 }) + '\n');
+    }
+    if (/^kazhi\b/.test(line)) return Promise.resolve(JSON.stringify({ dumi: [{ ime: 'Лея', s: 1.4, svoy: 1 }, { ime: 'Куче', s: 2.1, svoy: 0 }], sila: 25, chaka: 0, stava: '', greshka: '', svobodni: 7 }) + '\n');
     const v = /^vkl(?:\s+(\w+)\s+(on|off))?\s*$/.exec(line.trim());
     if (v) {
       const c = DEMO_CHASTI.find((x) => x.id === v[1]);

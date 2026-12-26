@@ -173,6 +173,10 @@ b { font-weight: 650; }
 .cam-ph-t { color: var(--dim); font-size: 14px; font-weight: 600; }
 .cam-ph-s { font-size: 11.5px; }
 .cam-hud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cam-leya { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cam-leya rect { fill: none; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cam-leya-s { stroke: rgba(0, 0, 0, .5); stroke-width: 6.5px; }
+.cam-leya-l { stroke: var(--good); stroke-width: 3px; }
 .cam-sh path { fill: none; stroke: rgba(0, 0, 0, .5); stroke-width: 6.5; }
 .cam-fg path { fill: none; stroke: #7ce6ff; stroke-width: 3; }
 .cam-hor text { fill: #7ce6ff; font-size: 17px; font-weight: 700; paint-order: stroke; stroke: rgba(0, 0, 0, .65); stroke-width: 4px; }

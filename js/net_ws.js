@@ -6,6 +6,7 @@
 // Пуска се само на живо (window.ROBOT_LAN или ?lan), не в демото.
 import { wsBase, url } from './app/api.js';
 import { toast, STATE_BG } from './app/ui.js';
+import { state } from './state.js';
 
 const STALE_MS = 1000;          // по-стара телеметрия = няма връзка (сокетът може да е още „отворен“ след рестарт на P4)
 const OPEN_GRACE_MS = 1500;     // след ново свързване още толкова за ключа и първата телеметрия
@@ -139,6 +140,7 @@ function connect() {
     switch (m.t) {
       case 'st':
         lastSt = Date.now(); net.st = m; net.stAt = lastSt; retry = 500;
+        state.camera.rz = (m.c && m.c.rz) || '';           // името на размера: „shirok“ и изрезът са еднакво големи
         setLink(true);
         checkStop(m.b || {});
         break;

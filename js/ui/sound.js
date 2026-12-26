@@ -36,7 +36,7 @@ export function init(root) {
       }
       setClass(box, on ? 'snd on' : 'snd');
       if (ctx.slow) {
-        setText(name, on ? (s.name || 'звук') : 'тишина');
+        setText(name, on ? (s.name === 'glas' ? 'говори' : s.name || 'звук') : 'тишина');
         setText(vol, 'сила ' + Math.round(clamp(v, 0, 1) * 100) + '%');
         const n = ctx.state.nrav;
         setText(nIme, NRAVI[n.ime] || '—');

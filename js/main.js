@@ -16,10 +16,11 @@ const ctx = { state, hist, now: 0, dt: 0.016, slow: false, tab: 'dash' };
 
 // [име, модул, място, в кои раздели се обновява: 'all' | масив]. Плочките на Табло са в js/dash/tablo.js.
 // Камерата е една за цялото приложение: рамката (една картина от робота) седи в плочката „Камера“ на Табло или
-// в „Управление“; на Табло се обновява само ако плочката я има.
+// в „Управление“; на Табло се обновява само ако плочката я има, а в „Каране“ (телефонът настрани) от който и да е раздел.
 const VIEWS = [
   ['topbar', './ui/topbar.js', '#topbar', 'all'],
-  ['camera', './ui/camera.js', '#v-cam-home', ['dash', 'ctl'], (c) => c.tab === 'ctl' || !!(tablo && tablo.camHost())],
+  ['camera', './ui/camera.js', '#v-cam-home', 'all',
+    (c) => c.tab === 'ctl' || (c.tab === 'dash' && !!(tablo && tablo.camHost())) || document.documentElement.classList.contains('karane-on')],
 ];
 
 const views = [];
