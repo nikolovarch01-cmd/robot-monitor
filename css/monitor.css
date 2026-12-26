@@ -173,6 +173,14 @@ b { font-weight: 650; }
 .cam-ph-t { color: var(--dim); font-size: 14px; font-weight: 600; }
 .cam-ph-s { font-size: 11.5px; }
 .cam-hud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* няма връзка: картината избледнява на .55 (02_DIZAYN 1.8), надписът е в средата, с ореола за текст върху картина (1.12) */
+.cam-nv { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 12px; text-align: center; background: rgba(6, 10, 15, .55); pointer-events: none; text-shadow: 0 0 4px rgba(0, 0, 0, .9), 0 0 5px rgba(0, 0, 0, .7); }
+.cam-nv-t { color: var(--bad); font-size: 19px; font-weight: 700; }
+.cam-nv-s { color: var(--text); font-size: 14px; }
+.kar-cam .cam-nv-t { font-size: 28px; }
+.cam-nv.bavna { background: none; }                    /* картината се сменя, макар и рядко: не я затъмняваме */
+.cam-nv.bavna .cam-nv-t { color: var(--warn); }
+.bez-vrazka .cam-ph > div { visibility: hidden; }      /* заместителят казва само за камерата */
 .cam-leya { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cam-leya rect { fill: none; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .cam-leya-s { stroke: rgba(0, 0, 0, .5); stroke-width: 6.5px; }

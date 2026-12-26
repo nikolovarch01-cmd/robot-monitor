@@ -7,6 +7,7 @@
 import { wsBase, url } from './app/api.js';
 import { toast, STATE_BG } from './app/ui.js';
 import { state } from './state.js';
+import { padna, varna } from './vrazka_dnevnik.js';
 
 const STALE_MS = 1000;          // по-стара телеметрия = няма връзка (сокетът може да е още „отворен“ след рестарт на P4)
 const OPEN_GRACE_MS = 1500;     // след ново свързване още толкова за ключа и първата телеметрия
@@ -65,20 +66,34 @@ function sPrasta(o, koy) {               // точките излизат сам
 
 // ── движение ──
 export const drive = { v: 0, w: 0, active: false, str: false };
-export function driveSet(v, w, str = false) { drive.v = v; drive.w = w; drive.active = true; drive.str = str; }     // str: от стрелките, само за тях е точната стъпка
+const PREKASNATO_MS = 1000;     // толкова без пратена команда: движението не продължава само, иска ново хващане
+let driveAt = 0;                // кога за последно е излязла команда (или кога е хванат)
+export function driveSet(v, w, str = false) {      // str: от стрелките, само за тях е точната стъпка
+  if (net.live && !net.linkOk) return;             // хванат, докато връзката я няма, не кара; при връщането се пуска (setLink)
+  if (!drive.active) driveAt = Date.now();
+  drive.v = v; drive.w = w; drive.active = true; drive.str = str;
+}
 export function driveRelease() {
   const was = drive.active;
   drive.active = false; drive.v = 0; drive.w = 0;
   if (was && send(sPrasta({ v: 0, w: 0 }, 'f'))) prast.f.length = 0;
 }
 let headCmd = null;
+// Пуска всичко хванато (джойстиците, стрелките): човекът трябва да хване пак. Преди държаният джойстик тръгваше сам 2-3 s след връщането на
+// връзката (docs/42-vrazka.md); роботът сам спира 300 ms след последната команда, тук само не бива да тръгне пак.
+function pusniVsichko() {
+  driveRelease();
+  for (const f of stopHooks) { try { f(); } catch (e) { console.error(e); } }
+  headCmd = null;
+}
 export function headSet(pan, tilt, plavno = 0) { headCmd = plavno ? { pan, tilt, pl: plavno } : { pan, tilt }; }      // plavno: най-много толкова °/s (старата глава го пренебрегва и отива веднага)
 
 // ── СТОП ──
 // Праща се при допира (pointerdown), не при пускането: пръст, който се плъзне, не го отменя. Три рамки през 80 ms
 // (една изгубена не е СТОП, който не е станал); хванатите джойстици се пускат. После, докато телеметрията не покаже,
-// че тялото не движи (stopTick/checkStop), се праща пак и пише предупреждение.
-let stopReq = null;       // {t, sent, warned}: СТОП е поискан и още не е потвърден
+// че тялото не движи (stopTick/checkStop), се праща пак и пише предупреждение. Без връзка чака, колкото и да трае, и е първото, което
+// тръгва при връщането ѝ.
+let stopReq = null;       // {t, sent, warned, ot}: СТОП е поискан и още не е потвърден; ot: откога има връзка (0 = няма)
 let stopAt = 0;
 let stopTimers = [];
 const stopHooks = [];
@@ -95,21 +110,24 @@ export function doStop() {
   for (const f of stopHooks) { try { f(); } catch (e) { console.error(e); } }
   headCmd = null;         // пуснатият от СТОП джойстик на главата не я връща: след СТОП нищо не тръгва само
   stopAt = Date.now();
-  stopReq = { t: stopAt, sent: stopAt, warned: false };
+  stopReq = { t: stopAt, sent: stopAt, warned: false, ot: 0 };
   if (!net.wsOk || !net.linkOk) toast('Няма връзка с главата: СТОП ще се прати, щом се свърже', true);
   sendStopFrames();
   emit('stop', null);
 }
 export const stopRecent = () => Date.now() - stopAt < 400;
-// нов избор на режим (не покой) отменя чакащия СТОП и закъснелите му рамки (до 160 ms): иначе „Баланс“ би бил спрян от тях
-export function cancelPendingStop() { stopReq = null; cancelStopFrames(); }
+// нов избор на режим (не покой) отменя чакащия СТОП и закъснелите му рамки (до 160 ms): иначе „Баланс“ би бил спрян от тях.
+// Без връзка изборът не стига до робота, затова и СТОП не се отменя: иначе не остава нито едното, нито другото.
+export function cancelPendingStop() { if (net.live && !net.linkOk) return; stopReq = null; cancelStopFrames(); }
 function checkStop(b) {   // от телеметрията: тялото вече не движи, СТОП е изпълнен
   /* CALIBRATING не е покой: калибровката може да върти колело, а краят ѝ е точно MODE_IDLE на СТОП */
   if (stopReq && b.on && b.st && b.st !== 'BALANCING' && b.st !== 'STANDING_UP' && b.st !== 'CALIBRATING') stopReq = null;
 }
 function stopTick(now) {  // на всеки 250 ms
   if (!stopReq) return;
-  const age = now - stopReq.t;
+  if (!net.linkOk) stopReq.ot = 0;
+  else if (!stopReq.ot) { stopReq.ot = now; stopReq.warned = false; }      // върна се: оттук се чака потвърждение
+  const age = now - (stopReq.ot || stopReq.t);
   if (net.wsOk && now - stopReq.sent >= 600) { stopReq.sent = now; send({ stop: 1 }); }
   if (age > 1500 && !stopReq.warned) {
     stopReq.warned = true;
@@ -118,7 +136,7 @@ function stopTick(now) {  // на всеки 250 ms
       : !b.on ? 'СТОП не е потвърден: тялото не отговаря'
       : 'СТОП не е потвърден: тялото още е „' + (STATE_BG[b.st] || b.st) + '“. Натисни пак', true);
   }
-  if (age > 20000) { stopReq = null; toast('СТОП: без потвърждение 20 s. Провери робота', true); }
+  if (stopReq.ot && age > 20000) { stopReq = null; toast('СТОП: без потвърждение 20 s. Провери робота', true); }      // пращан е 20 s по жива връзка
 }
 
 // ── връзката ──
@@ -128,6 +146,7 @@ let tickAt = performance.now(), bufSince = 0;
 function setLink(ok) {
   if (ok === net.linkOk) return;
   net.linkOk = ok;
+  pusniVsichko();                  // паднала: каквото се държи, се пуска; върнала се: пуска се и хванатото междувременно
   emit('link', ok);
 }
 
@@ -138,18 +157,18 @@ function connect() {
   net.wsOk = false;
   connAt = Date.now();
   let w;
-  const later = () => { rcTimer = setTimeout(connect, retry); retry = Math.min(Math.round(retry * 1.6), 5000); };   // нарастващ интервал
+  const later = () => { rcTimer = setTimeout(connect, retry); retry = Math.min(Math.round(retry * 1.6), 1500); };   // нарастващ интервал; таванът е малък, за да е тук до секунда, щом роботът пак се вижда
   try { w = new WebSocket(wsBase + '/ws'); } catch (e) { net.ws = null; later(); return; }
   net.ws = w;
   w.onopen = () => {
     if (net.ws !== w) return;
     net.wsOk = true;
     lastSt = Date.now() + OPEN_GRACE_MS;   // от тук ключът и първата телеметрия имат OPEN_GRACE_MS + STALE_MS да дойдат
+    if (stopReq) { stopReq.sent = Date.now(); sendStopFrames(); }      // СТОП, натиснат без връзка, тръгва пръв (СТОП минава и без ключ)
     authWs(w);                             // ключът от главата; с него тя праща телеметрия и приема команди
     emit('open', null);                    // потокът на камерата е умрял заедно със старата връзка
-    if (stopReq) sendStopFrames();         // СТОП, натиснат без връзка, тръгва веднага (СТОП минава и без ключ)
   };
-  w.onclose = () => { if (net.ws !== w) return; net.wsOk = false; setLink(false); later(); };
+  w.onclose = (e) => { if (net.ws !== w) return; net.wsOk = false; padna(e.code); setLink(false); later(); };
   w.onerror = () => { try { w.close(); } catch (e) { /* няма значение */ } };
   w.onmessage = (e) => {
     let m;
@@ -180,7 +199,11 @@ async function authWs(w) {
       const r = await fetch(url('/api/k'), { cache: 'no-store' });
       if (r.ok) {
         const k = (await r.json()).k;
-        if (k && net.ws === w && w.readyState === 1) send({ hi: 1, k });   // главата праща телеметрия веднага
+        if (k && net.ws === w && w.readyState === 1) {
+          send({ hi: 1, k, z: state.camera.z });   // главата праща телеметрия веднага; z: по него знае коя картина е нашата
+          const vr = varna();
+          if (vr) send({ vr });  // защо ни е нямало; старата глава го пренебрегва
+        }
         return;
       }
     } catch (e) { /* пак */ }
@@ -195,11 +218,11 @@ function watchdog() {
   const nowp = performance.now(), late = nowp - tickAt > 800;
   tickAt = nowp;
   const now = Date.now();
-  if (net.ws && net.ws.readyState === 0 && now - connAt > 3000) { connect(); return; }      // свързването виси (P4 се рестартира)
+  if (net.ws && net.ws.readyState === 0 && now - connAt > 2000) { connect(); return; }      // свързването виси (P4 се рестартира)
   if (net.wsOk && !late) {
     const age = now - lastSt;
     if (age > STALE_MS) setLink(false);
-    if (age > STALE_MS + 500) connect();
+    if (age > STALE_MS + 500) { padna(0); connect(); }
     else if (bufSince && now - bufSince > 1500) connect();                                 // P4 не приема: опашката не мърда
   }
   if (net.ws && net.ws.bufferedAmount > 0) { if (!bufSince) bufSince = now; } else bufSince = 0;
@@ -211,7 +234,12 @@ export function start() {
   net.live = true;
   connect();
   setInterval(watchdog, 250);
-  setInterval(() => { if (drive.active && sendLive(sPrasta(drive.str ? { v: drive.v, w: drive.w, str: 1 } : { v: drive.v, w: drive.w }, 'f'))) prast.f.length = 0; }, 50);    // главата спира сама след 300 ms без команда
+  setInterval(() => {              // главата спира сама след 300 ms без команда
+    if (!drive.active) return;
+    const t = Date.now();
+    if (t - driveAt > PREKASNATO_MS) { pusniVsichko(); return; }      // страницата е стояла или опашката не мърда
+    if (sendLive(sPrasta(drive.str ? { v: drive.v, w: drive.w, str: 1 } : { v: drive.v, w: drive.w }, 'f'))) { driveAt = t; prast.f.length = 0; }
+  }, 50);
   setInterval(() => { if (headCmd && sendLive(sPrasta(headCmd, 'g'))) { headCmd = null; prast.g.length = 0; } }, 25);   // 40 пъти/s: сервото взима ново място 50 пъти/s; на 60 ms сечеше
   // скритата страница не бива да кара: пуска се и се спира
   document.addEventListener('visibilitychange', () => {

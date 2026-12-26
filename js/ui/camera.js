@@ -2,6 +2,7 @@
 import { setText, setAttr, setStyle, fmt, wrap360 } from './util.js';
 import { stab, obektiv, UVEL } from './stabilizator.js';
 import { chetiPotok, mozhe } from './potok81.js';
+import { nadpis } from './nyama_vrazka.js';
 import { state } from '../state.js';
 
 const KH_OBIKN = 8.6;      // px на градус по вертикала (640×480, ~56° вертикално поле)
@@ -75,7 +76,7 @@ export function init(root) {
       </svg>
       <svg class="cam-leya" aria-hidden="true" hidden><rect class="cam-leya-s"/><rect class="cam-leya-l"/></svg>
     </div>`;
-  const stage = root.querySelector('.cam-stage');
+  const stage = root.querySelector('.cam-stage'), nv = nadpis(stage);
   const img = root.querySelector('img.cam-img'), plat = root.querySelector('canvas.cam-img'), g2 = plat.getContext('2d', { alpha: false }), ph = root.querySelector('.cam-ph');
   const phT = root.querySelector('.cam-ph-t'), phS = root.querySelector('.cam-ph-s');
   const hor = root.querySelector('#camHor'), tp = root.querySelector('#camTape');
@@ -106,6 +107,13 @@ export function init(root) {
   let off = false;         // изключена с ключето (плочката или Настройка → Части): потокът не се отваря
   let retryT = 0;
   let holdUntil = 0;       // докато старата връзка се затваря, нова не се отваря (сървърът на робота я забелязва на следващия кадър)
+  // Коя страница пита: главата познава старата ни връзка и я сменя веднага, а в „gl“ пише колко кадъра сме взели (docs/42-vrazka.md).
+  const moya = state.camera.z;
+  let poznava = false;     // главата дава „gl“: не се чака старата връзка да се затвори
+  let skrita = document.hidden;      // никой не гледа: мястото при камерата се пуска за друг
+  let neuspehi = 0;        // поредни грешки на потока: първият нов опит е веднага, следващите по-рядко
+  const pauza = () => (poznava ? 50 : 400);
+  const pochivka = () => Math.min(3000, 300 * 2 ** neuspehi++);      // 0.3, 0.6, 1.2, 2.4, 3 s
   // Камерата на робота (порт 81) дава картина на ЕДИН зрител. Затова в цялото приложение има само един <img>:
   // тази рамка (stage) се премества между Табло и Управление, а в другите раздели потокът се спира.
   // Два начина да се покаже потокът. С ключето „Стабилизатор“: кадрите се четат един по един, с часа на снимане, и се рисуват в
@@ -113,10 +121,14 @@ export function init(root) {
   let iska = pomni();      // ключето; помни се на това устройство
   let bezChas = 0;         // толкова пъти подред потокът не се е прочел или е бил без час: от 2 нататък <img>
   let chete = null;        // AbortController на четенето; null = не се чете
+  // Кога се е сменила картината: в стабилизатора се вижда тук, за <img> го казва главата (app.js).
+  const kart = { ot: 0, promezh: 0, bayt: 0, chesto: false };
+  function novKadar() { const t = Date.now(); kart.promezh = kart.ot ? t - kart.ot : 0; kart.ot = kart.bayt = t; }
   let pokazano = null;     // последното нарисувано от стабилизатора: {m, ima, naklon, kren}
   function skriy() { img.hidden = true; plat.hidden = true; ph.hidden = false; pokazano = null; }
   function spri() { if (chete) { chete.abort(); chete = null; } img.src = BLANK; skriy(); }
-  function pak(ms) { clearTimeout(retryT); retryT = setTimeout(() => { shown = null; }, ms); }
+  let pochiva = false, otvoreno = 0;      // чака следващия опит; колко пъти е отваран потокът
+  function pak(ms) { clearTimeout(retryT); pochiva = true; retryT = setTimeout(() => { pochiva = false; shown = null; }, ms); }
   function narisuvay(bmp, chas) {
     const w = bmp.width, h = bmp.height;
     if (plat.width !== w || plat.height !== h) { plat.width = w; plat.height = h; }
@@ -125,6 +137,7 @@ export function init(root) {
     if (pokazano) g2.setTransform(...pokazano.m); else g2.setTransform(1, 0, 0, 1, 0, 0);
     g2.drawImage(bmp, 0, 0);
     bmp.close();
+    novKadar();
     if (plat.hidden) { plat.hidden = false; img.hidden = true; ph.hidden = true; }
   }
   function cheti(adres) {
@@ -135,36 +148,46 @@ export function init(root) {
     chetiPotok(adres, c.signal, (bmp, chas) => {
       if (chete !== c) { bmp.close(); return; }
       if (!chas) { bmp.close(); if (sChas) return; throw new Error('кадър без час'); }      // един изпуснат час не спира потока
-      sChas = true; bezChas = 0;
+      sChas = true; bezChas = 0; neuspehi = 0;
       narisuvay(bmp, chas);
     }).catch(() => {}).then(() => {
       if (chete !== c) return;                 // спряно от нас
       c.abort(); chete = null; skriy();
       if (!sChas) bezChas++;
-      if (sChas) pak(3000); else { holdUntil = performance.now() + 400; shown = null; }
+      if (sChas || bezChas < 2) pak(pochivka()); else { holdUntil = performance.now() + pauza(); shown = null; }
     });
   }
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
   function sync() {
-    const want = active && url && !off ? url : null;
+    const want = active && url && !off && !skrita ? url : null;
     if (want === shown) return;
     if (want && performance.now() < holdUntil) return;      // още не: старият поток се затваря
     shown = want;
-    clearTimeout(retryT);                    // отложеното отваряне е за стария адрес
+    clearTimeout(retryT); pochiva = false;   // отложеното отваряне е за стария адрес
     if (want) {
-      const adres = want + (want.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now();     // свеж адрес: нова връзка
+      otvoreno++; kart.ot = kart.promezh = 0;
+      const adres = want + (want.indexOf('?') < 0 ? '?' : '&') + 'z=' + moya + '&t=' + Date.now();     // свеж адрес: нова връзка
       if (iska && mozhe() && bezChas < 2) cheti(adres); else img.src = adres;
     } else spri();                           // така браузърът затваря връзката към потока
   }
-  img.addEventListener('load', () => { if (shown && !chete) { img.hidden = false; ph.hidden = true; } });
+  img.addEventListener('load', () => { if (shown && !chete) { img.hidden = false; ph.hidden = true; neuspehi = 0; novKadar(); } });
   img.addEventListener('error', () => {
     if (!shown || chete) return;
     skriy();
     bezChas = 0;                             // главата може да е с нов фърмуер: часът се пробва пак
-    pak(3000);                               // пак след 3 s, като в телефона
+    pak(pochivka());
+  });
+  // Скритата страница не се рисува (main.js), затова потокът се спира и пуска тук, а не на следващия кадър
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden === skrita) return;
+    skrita = document.hidden; neuspehi = 0;
+    if (!skrita) holdUntil = 0;
+    sync();
   });
   api = {
     stage,
+    moya,
+    poznava(v) { poznava = v; },
     home: root,
     // host: елемент, в който да седне рамката (null = обратно в Табло)
     mount(host) { const to = host || root; if (stage.parentNode !== to) to.insertBefore(stage, to.firstChild); },
@@ -172,16 +195,19 @@ export function init(root) {
       v = !!v;
       if (v === active) return;
       active = v;
-      if (!v) holdUntil = performance.now() + 400;           // пак пуснат веднага: пауза, докато старата връзка се затвори
+      if (!v) holdUntil = performance.now() + pauza();       // пак пуснат веднага: пауза, докато старата връзка се затвори
       sync();
     },
     // нов поток със свеж адрес: първо се затваря старият, нов се отваря след кратка пауза
     restart() {
       if (shown) spri();
-      clearTimeout(retryT);
-      shown = null; holdUntil = performance.now() + 400;
+      clearTimeout(retryT); pochiva = false;
+      shown = null; holdUntil = performance.now() + pauza();
     },
-    streaming() { return !!shown; },
+    streaming() { return !!shown && !pochiva; },      // в почивката между два опита няма какво да се съди: иначе app.js я прескача
+    otvoren() { return otvoreno; },
+    // от телеметрията: взели сме нов кадър или поне байтове. chesto: главата казва всеки кадър (новата), не само скоростта
+    varvi(nov, chesto) { kart.chesto = chesto || !!chete; kart.bayt = Date.now(); if (nov && !chete && kart.ot) novKadar(); },
     // Ключето „Стабилизатор“ (Управление → ⚙ Камера). sast: 'izkl' | 'raboti' | 'bez' (главата не дава час на кадъра) | 'brauzar' (не може) | 'chaka'
     stabilizator: {
       vklyuchen() { return iska; },
@@ -201,6 +227,7 @@ export function init(root) {
       }
       sync();
       leya(s, performance.now());
+      nv.update(img.hidden && plat.hidden || !kart.ot ? null : kart);
       const st = pokazano;       // хоризонтът е към показаното: стои ли картината, стои и той
       const kh = (c.rz === 'shirok' ? KH_SHIROK : KH_OBIKN) * (st ? UVEL : 1);
       if (kh !== KH) { KH = kh; horSh.innerHTML = horizonSvg(false, KH); horFg.innerHTML = horizonSvg(true, KH); }

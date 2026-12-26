@@ -36,7 +36,8 @@ export function initApp({ live, ctx, state, params, tablo }) {
   }
 
   // единствената камера: на Табло (в плочката „Камера“, ако я има) или на Управление (голяма); другаде потокът е спрян
-  let camSeen = 0, camStart = Date.now();
+  let camSeen = 0, camStart = Date.now(), poznava = false;
+  let vrazka = -1, broy = '', kadri = 0, vidyana = false;      // нашият поток според главата: коя връзка, кадри и байтове, виждала ли я е
   function applyCam(t) {
     const cam = camApi();
     if (!cam || karaneOtvoreno()) return;        // „Каране“ на телефона държи камерата
@@ -46,19 +47,26 @@ export function initApp({ live, ctx, state, params, tablo }) {
     else { if (t === 'dash') cam.mount(null); cam.setActive(false); }
     camStart = camSeen = Date.now();
   }
-  net.on('st', (s) => {            // кадри не стигат 3 s (спрял поток, умряла връзка): поточи наново (както в телефона)
+  // Върви ли НАШАТА картина. Новата глава праща „gl“: кой колко кадъра и байта е взел. Брои се и по-малкото от кадър: на бавна мрежа кадърът
+  // пътува над секунда, а потокът е жив. 1 s без нито един байт: отваря се наново; преди първия цял кадър 3 s (docs/42-vrazka.md).
+  // Старата глава казва само обща скорост, която остава и след като картината е спряла, и на втория гледащ: там е 3 s, а преди първия кадър 5.
+  net.on('st', (s) => {
     const cam = camApi();
-    if (!live || !cam || !cam.streaming()) return;
-    const c = s.c || {}, now = Date.now();
-    if (!c.ok) return;
-    if (c.net > 0) camSeen = now;
-    else if (now - Math.max(camSeen, camStart) > 3000) { cam.restart(); camStart = camSeen = now; }
+    if (!live || !cam) return;
+    const c = s.c || {}, now = Date.now(), nova = Array.isArray(c.gl);
+    if (nova !== poznava) { poznava = nova; cam.poznava(nova); }
+    if (!c.ok || !cam.streaming()) return;
+    if (cam.otvoren() !== vrazka) { vrazka = cam.otvoren(); broy = ''; kadri = 0; vidyana = false; camSeen = now; }
+    const nash = nova && c.gl.find((x) => x[0] === cam.moya), b = nash ? nash.slice(1).join() : '';
+    if (nova ? nash && b !== broy : c.net > 0) { camSeen = now; cam.varvi(!nash || nash[1] !== kadri, nova); if (nash) { broy = b; kadri = nash[1]; } vidyana = true; }
+    else if (now - Math.max(camSeen, camStart) > (!nova ? (vidyana ? 3000 : 5000) : vidyana && (kadri > 0 || !nash) ? 1000 : 3000)) { cam.restart(); camStart = camSeen = now; }
   });
+  document.addEventListener('visibilitychange', () => { camStart = camSeen = Date.now(); });
   let opens = 0;
-  net.on('open', () => {           // при НОВО свързване потокът е умрял със старата връзка; първото отваряне не го пипа
+  net.on('open', () => {           // при НОВО свързване потокът може да е умрял със старата връзка; първото отваряне не го пипа
     if (opens++ === 0) return;
     const cam = camApi();
-    if (cam) cam.restart();
+    if (cam && !poznava) cam.restart();      // новата глава сама казва върви ли картината: здравият поток не се къса
     camStart = camSeen = Date.now();
   });
 

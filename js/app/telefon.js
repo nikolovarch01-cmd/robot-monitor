@@ -5,6 +5,7 @@
 import { doStop, net, on, stopRecent } from '../net_ws.js';
 import { makeDrive, makeHead, pratiRezhim, razhodkaTragva, releaseDrive, smeniRazhodka } from './upravlenie.js';
 import { state } from '../state.js';
+import { toast } from './ui.js';
 import { camApi } from '../ui/camera.js';
 
 const NASTRANI = '(pointer: coarse) and (orientation: landscape) and (max-height: 560px)';
@@ -44,14 +45,15 @@ export function initTelefon(vrashtaneKamera) {
       const da = net.linkOk && ((net.st || {}).b || {}).st === 'BALANCING', t = da ? 'Балансира' : 'Баланс';
       if (bal.textContent !== t) { bal.textContent = t; bal.classList.toggle('acc', da); bal.classList.toggle('go', !da); }
     };
-    // „Разходка“ (Михаил, 2026-12-26: „искам също бутон за самостоятелна разходка“): само докато балансира; същият бутон я спира, както и СТОП и джойстикът
-    const rz = box.querySelector('.kar-razh');
+    // „Разходка“ (Михаил, 2026-12-26: „искам също бутон за самостоятелна разходка“, „не виждам бутон за разходка“): вижда се винаги; докато не
+    // балансира, е блед и казва какво иска. Същият бутон я спира, както и СТОП и джойстикът
+    const rz = box.querySelector('.kar-razh'), balansira = () => net.linkOk && ((net.st || {}).b || {}).st === 'BALANCING';
     const pokazhiR = () => {
-      const varvi = !!state.razh || razhodkaTragva(), mozhe = net.linkOk && ((net.st || {}).b || {}).st === 'BALANCING', t = varvi ? 'Спри' : 'Разходка';
+      const varvi = !!state.razh || razhodkaTragva(), t = varvi ? 'Спри' : 'Разходка';
       if (rz.textContent !== t) { rz.textContent = t; rz.classList.toggle('acc', varvi); }
-      rz.hidden = !(varvi || mozhe);
+      rz.classList.toggle('bled', !varvi && !balansira());
     };
-    rz.addEventListener('click', () => smeniRazhodka(pokazhiR));
+    rz.addEventListener('click', () => { if (state.razh || razhodkaTragva() || balansira()) smeniRazhodka(pokazhiR); else toast(net.linkOk ? 'Първо „Баланс“, после „Разходка“' : 'Няма връзка с робота', true); });
     slusha = [on('st', pokazhi), on('link', pokazhi), on('st', pokazhiR), on('link', pokazhiR)];
     pokazhi();
     pokazhiR();
