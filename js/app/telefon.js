@@ -1,9 +1,9 @@
 // „Каране“ за телефона (Михаил, 2026-12-24: „режим с два джойстика, един за тялото, един за главата, и всичко останало да
-// е камера, да мога да го завъртя на една страна“). Цял екран: камерата, ляв палец тялото, десен палец главата, СТОП и ×.
+// е камера, да мога да го завъртя на една страна“). Цял екран: камерата, ляв палец тялото, десен палец главата, СТОП, „Баланс“ и ×.
 // Отваря се с бутона до камерата в Управление (само на екран с допир) или само, когато телефонът се завърти настрани. Страницата под него е
 // закована: докато пръстът води джойстик, нищо не се плъзга.
 import { doStop, stopRecent } from '../net_ws.js';
-import { makeDrive, makeHead, releaseDrive } from './upravlenie.js';
+import { makeDrive, makeHead, pratiRezhim, releaseDrive } from './upravlenie.js';
 import { camApi } from '../ui/camera.js';
 
 const NASTRANI = '(pointer: coarse) and (orientation: landscape) and (max-height: 560px)';
@@ -21,6 +21,7 @@ export function initTelefon(vrashtaneKamera) {
       <div class="kar-cam"></div>
       <div class="kar-l"></div><div class="kar-r"></div>
       <span class="stopbar kar-stop"><button type="button" class="stopb">СТОП</button></span>
+      <button type="button" class="btn go kar-bal">Баланс</button>
       <button type="button" class="btn kar-x" aria-label="Затвори">×</button>`;
     document.body.appendChild(box);
     document.documentElement.classList.add('karane-on');
@@ -33,6 +34,8 @@ export function initTelefon(vrashtaneKamera) {
     const st = box.querySelector('.kar-stop .stopb');
     st.addEventListener('pointerdown', (ev) => { ev.preventDefault(); doStop(); });
     st.addEventListener('click', () => { if (!stopRecent()) doStop(); });
+    // „Баланс“ (Михаил, 2026-12-26): при пускане на пръста върху бутона, не при допир като СТОП, за да не тръгне от случаен пръст
+    box.querySelector('.kar-bal').addEventListener('click', () => pratiRezhim('balance'));
     box.querySelector('.kar-x').addEventListener('click', zatvori);
     const cam = camApi();
     if (cam) { cam.mount(box.querySelector('.kar-cam')); cam.setActive(true); }

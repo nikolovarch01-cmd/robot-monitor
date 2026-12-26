@@ -136,6 +136,11 @@ export function centerHeads() { for (const x of heads) x.s.place(0, 0); }
 // Режимите: Баланс, Паркирай, Изправи, Покой, Разходка, Приспи. Редът отдолу казва какво прави или защо не може.
 const RAZH_CHAKA_MS = 4000;                // пусната, пита мониторите около секунда, преди да тръгне
 let razhOt = 0, razhNe = null;             // кога е пусната; отказът на P4 {t, at}: общи за всички плочки
+// Бутон за режим: един код за Управление, плочката на Табло и „Каране“ на телефона
+export function pratiRezhim(mode) {
+  if (mode !== 'idle') cancelPendingStop();                 // нов режим отменя чакащия СТОП
+  sendOrWarn({ mode });
+}
 export function makeRezhimi() {
   const el = document.createElement('div');
   el.className = 'rezhimi';
@@ -182,10 +187,7 @@ export function makeRezhimi() {
     if (!t) return;
     if (t.dataset.a === 'razh') razh();
     else if (t.dataset.a === 'san') san();
-    else {
-      if (t.dataset.mode !== 'idle') cancelPendingStop();     // нов режим отменя чакащия СТОП
-      sendOrWarn({ mode: t.dataset.mode });
-    }
+    else pratiRezhim(t.dataset.mode);
   });
 
   function render(s) {

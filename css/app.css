@@ -644,6 +644,10 @@ pre.con.wiz-out { height: 112px; }
 .karane .stick.held { opacity: .95; }
 .karane .stick-lbl { display: none; }
 .kar-stop { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); }
+/* „Баланс“: горе в средата, далеч от двата палеца, от СТОП вдясно и от × вляво. Зеленият бутон от Управление върху стъклото за картина (02_DIZAYN 1.12) */
+.btn.go.kar-bal, .btn.go.kar-bal:hover:not(:disabled) { background: linear-gradient(180deg, rgba(54, 211, 153, .32), rgba(54, 211, 153, .16)), rgba(10, 16, 24, .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.kar-bal { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 50%; width: 108px; height: 46px; margin-left: -54px; font-size: 14.5px; }
+.karane-on .toasts { z-index: 910; top: calc(64px + env(safe-area-inset-top)); }     /* отказът на „Баланс“ и СТОП се виждат и тук */
 .kar-x { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); width: 46px; height: 46px; padding: 0; font-size: 24px; opacity: .8; }
 @media (orientation: portrait) {
   .kar-cam, .kar-cam .cam-stage { bottom: auto; height: 62%; }
