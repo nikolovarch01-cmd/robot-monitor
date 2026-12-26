@@ -48,8 +48,8 @@ export function sendOrWarn(o) {
 }
 
 // ── движение ──
-export const drive = { v: 0, w: 0, active: false };
-export function driveSet(v, w) { drive.v = v; drive.w = w; drive.active = true; }
+export const drive = { v: 0, w: 0, active: false, str: false };
+export function driveSet(v, w, str = false) { drive.v = v; drive.w = w; drive.active = true; drive.str = str; }     // str: от стрелките, само за тях е точната стъпка
 export function driveRelease() {
   const was = drive.active;
   drive.active = false; drive.v = 0; drive.w = 0;
@@ -194,7 +194,7 @@ export function start() {
   net.live = true;
   connect();
   setInterval(watchdog, 250);
-  setInterval(() => { if (drive.active) sendLive({ v: drive.v, w: drive.w }); }, 50);    // главата спира сама след 300 ms без команда
+  setInterval(() => { if (drive.active) sendLive(drive.str ? { v: drive.v, w: drive.w, str: 1 } : { v: drive.v, w: drive.w }); }, 50);    // главата спира сама след 300 ms без команда
   setInterval(() => { if (headCmd && sendLive(headCmd)) headCmd = null; }, 25);   // 40 пъти/s: сервото взима ново място 50 пъти/s; на 60 ms сечеше
   // скритата страница не бива да кара: пуска се и се спира
   document.addEventListener('visibilitychange', () => {
