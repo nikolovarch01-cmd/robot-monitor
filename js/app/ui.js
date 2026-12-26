@@ -31,7 +31,10 @@ export function faultInfo(f) {
 // ── съобщения (като в телефона: същото съобщение не се трупа на всеки опит) ──
 let box = null;
 const toastAt = {};
+// На цял екран за връзката и камерата не се пише нищо (Михаил, 2026-12-26): там бутоните избледняват, а чакащият СТОП е в самия бутон (telefon.js)
+const ZA_VRAZKATA = /връзка|ключ от главата|камера/i;
 export function toast(msg, bad) {
+  if (ZA_VRAZKATA.test(msg) && document.documentElement.classList.contains('karane-on')) return;
   const now = Date.now();
   if (toastAt[msg] && now - toastAt[msg] < 2500) return;
   toastAt[msg] = now;

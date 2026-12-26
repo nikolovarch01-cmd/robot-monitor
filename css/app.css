@@ -651,7 +651,13 @@ pre.con.wiz-out { height: 112px; }
 /* „Разходка“ е под „Баланс“, далеч от СТОП; блед, докато роботът не балансира */
 .kar-razh, .kar-razh:hover:not(:disabled) { position: absolute; top: calc(64px + env(safe-area-inset-top)); left: 50%; width: 108px; height: 40px; margin-left: -54px; font-size: 14px; background-color: rgba(10, 16, 24, .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .btn.kar-razh.bled { color: var(--dim); }
-.karane-on .toasts { z-index: 910; top: calc(112px + env(safe-area-inset-top)); }     /* отказът на „Баланс“ и СТОП се виждат и тук */
+/* Михаил, 2026-12-26: никакви жълти и червени надписи на целия екран. Отказът на бутон е дребен сив ред без кутия; за връзката и камерата няма
+   надпис (ui.js), само бутоните и джойстиците избледняват, докато роботът не се чува. СТОП не избледнява. */
+.karane-on .toasts { z-index: 910; top: calc(112px + env(safe-area-inset-top)); align-items: center; }
+.karane-on .toast, .karane-on .toast.bad { background: none; border: 0; box-shadow: none; padding: 0; color: #d3dde8; font-size: 13px; text-align: center; text-shadow: 0 0 4px rgba(0, 0, 0, .9), 0 0 5px rgba(0, 0, 0, .7); }
+.karane .kar-l, .karane .kar-r, .kar-bal, .kar-razh { transition: opacity .4s; }
+.karane.bez-robot .kar-l, .karane.bez-robot .kar-r, .karane.bez-robot .kar-bal, .karane.bez-robot .kar-razh { opacity: .35; }
+.karane .cam-ph-t, .karane .cam-ph-s { display: none; }
 .kar-x { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); width: 46px; height: 46px; padding: 0; font-size: 24px; }
 .btn.kar-x, .btn.kar-x:hover:not(:disabled) { background: rgba(10, 16, 24, .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 @media (orientation: portrait) {

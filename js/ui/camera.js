@@ -2,7 +2,6 @@
 import { setText, setAttr, setStyle, fmt, wrap360 } from './util.js';
 import { stab, obektiv, UVEL } from './stabilizator.js';
 import { chetiPotok, mozhe } from './potok81.js';
-import { nadpis } from './nyama_vrazka.js';
 import { state } from '../state.js';
 
 const KH_OBIKN = 8.6;      // px на градус по вертикала (640×480, ~56° вертикално поле)
@@ -76,7 +75,7 @@ export function init(root) {
       </svg>
       <svg class="cam-leya" aria-hidden="true" hidden><rect class="cam-leya-s"/><rect class="cam-leya-l"/></svg>
     </div>`;
-  const stage = root.querySelector('.cam-stage'), nv = nadpis(stage);
+  const stage = root.querySelector('.cam-stage');
   const img = root.querySelector('img.cam-img'), plat = root.querySelector('canvas.cam-img'), g2 = plat.getContext('2d', { alpha: false }), ph = root.querySelector('.cam-ph');
   const phT = root.querySelector('.cam-ph-t'), phS = root.querySelector('.cam-ph-s');
   const hor = root.querySelector('#camHor'), tp = root.querySelector('#camTape');
@@ -227,7 +226,6 @@ export function init(root) {
       }
       sync();
       leya(s, performance.now());
-      nv.update(img.hidden && plat.hidden || !kart.ot ? null : kart);
       const st = pokazano;       // хоризонтът е към показаното: стои ли картината, стои и той
       const kh = (c.rz === 'shirok' ? KH_SHIROK : KH_OBIKN) * (st ? UVEL : 1);
       if (kh !== KH) { KH = kh; horSh.innerHTML = horizonSvg(false, KH); horFg.innerHTML = horizonSvg(true, KH); }

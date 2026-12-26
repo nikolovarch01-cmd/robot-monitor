@@ -2,7 +2,7 @@
 // е камера, да мога да го завъртя на една страна“). Цял екран: камерата, ляв палец тялото, десен палец главата, СТОП, „Баланс“ и ×.
 // Отваря се с бутона до камерата в Управление (само на екран с допир) или само, когато телефонът се завърти настрани. Страницата под него е
 // закована: докато пръстът води джойстик, нищо не се плъзга.
-import { doStop, net, on, stopRecent } from '../net_ws.js';
+import { doStop, net, on, stopPending, stopRecent } from '../net_ws.js';
 import { makeDrive, makeHead, pratiRezhim, razhodkaTragva, releaseDrive, smeniRazhodka } from './upravlenie.js';
 import { state } from '../state.js';
 import { toast } from './ui.js';
@@ -54,7 +54,15 @@ export function initTelefon(vrashtaneKamera) {
       rz.classList.toggle('bled', !varvi && !balansira());
     };
     rz.addEventListener('click', () => { if (state.razh || razhodkaTragva() || balansira()) smeniRazhodka(pokazhiR); else toast(net.linkOk ? 'Първо „Баланс“, после „Разходка“' : 'Няма връзка с робота', true); });
-    slusha = [on('st', pokazhi), on('link', pokazhi), on('st', pokazhiR), on('link', pokazhiR)];
+    // роботът не се чува: бутоните избледняват, без надпис; натиснатият СТОП чака и го казва в бутона
+    const pokazhiV = () => {
+      const bez = !!box && net.live && !net.linkOk, t = bez && stopPending() ? 'СТОП чака' : 'СТОП';
+      if (!box) return;
+      box.classList.toggle('bez-robot', bez);
+      if (st.textContent !== t) st.textContent = t;
+    };
+    slusha = [on('st', pokazhi), on('link', pokazhi), on('st', pokazhiR), on('link', pokazhiR), on('link', pokazhiV), on('stop', () => setTimeout(pokazhiV))];
+    pokazhiV();
     pokazhi();
     pokazhiR();
     box.querySelector('.kar-x').addEventListener('click', zatvori);
